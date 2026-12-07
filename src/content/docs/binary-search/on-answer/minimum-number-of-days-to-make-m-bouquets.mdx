@@ -1,0 +1,159 @@
+---
+title: Minimum Number of Days to Make m Bouquets
+description: Find the earliest day on which m bouquets of k adjacent bloomed flowers can be made. Linear search over days, then binary search on the answer.
+lc: 1482
+link: https://leetcode.com/problems/minimum-number-of-days-to-make-m-bouquets/
+difficulty: medium
+pattern: Binary search on answer
+tags: [array, binary-search, binary-search-on-answer]
+time: O(n log D)
+space: O(1)
+sidebar:
+  order: 5
+source: [Binary Search/Answers/Minimum days to make M bouquets.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+A garden has `n` flowers in a row. Flower `i` blooms on day `bloomDay[i]` and stays bloomed after that. A bouquet needs `k` flowers that are **next to each other** in the row, all bloomed. Each flower can go into only one bouquet.
+
+Return the **earliest day** on which you can make `m` bouquets, or `-1` if it can never happen.
+
+- `1 ≤ n ≤ 10⁵`, `1 ≤ bloomDay[i] ≤ 10⁹`
+- `1 ≤ m ≤ 10⁶`, `1 ≤ k ≤ n`
+
+## Examples
+
+`x` = bloomed, `_` = not yet.
+
+| Input | Output | Why |
+|---|---|---|
+| `bloomDay = [1,10,3,10,2], m = 3, k = 1` | `3` | day 3: `x _ x _ x`, three single-flower bouquets |
+| `bloomDay = [1,10,3,10,2], m = 3, k = 2` | `-1` | needs 3 × 2 = 6 flowers, the garden has 5 |
+| `bloomDay = [7,7,7,7,12,7,7], m = 2, k = 3` | `12` | day 7: `x x x x _ x x` gives one run of 3, the other run is only 2 long. Day 12: all bloomed, two bouquets |
+
+## Intuition
+
+Picture walking along the row on a given day with a basket. Every bloomed flower goes into your hand; when you hold `k` in a row, tie a bouquet. An unbloomed flower breaks the row and you drop what you hold, because the next bouquet must start fresh.
+
+> **canMake(day) = (number of full runs of k bloomed flowers on that day) ≥ m**
+
+**Waiting longer never hurts.** A flower that has bloomed stays bloomed, so every bouquet possible on day `d` is still possible on day `d + 1`. Over all days the answers look like ✗ ✗ ✗ ✓ ✓ ✓, and we want the first ✓. That is the [Koko Eating Bananas](/binary-search/on-answer/koko-eating-bananas/) template with a different check.
+
+**Range of answers:** before `min(bloomDay)` nothing has bloomed; on `max(bloomDay)` everything has. So search `[min, max]`.
+
+**Impossible case first:** if `m · k > n`, there are not enough flowers in the whole garden, whatever the day. Return `-1` before searching. Otherwise day `max(bloomDay)` always works (every flower is open and `n ≥ m · k`), so the search always finds an answer.
+
+## Approaches
+
+<Approach name="Try every day from the first bloom" level="brute" time="O(n · D)" space="O(1)">
+
+`D` = `max − min` of `bloomDay`. Check each day in order and return the first that works.
+
+```cpp
+bool canMake(vector<int>& bloomDay, int day, int m, int k) {
+    int run = 0, bouquets = 0;          // run = bloomed flowers in a row
+    for (int b : bloomDay) {
+        if (b <= day) {
+            run++;
+            if (run == k) { bouquets++; run = 0; }   // cut one bouquet
+        } else {
+            run = 0;                    // not bloomed: the row breaks
+        }
+    }
+    return bouquets >= m;
+}
+int brute(vector<int>& bloomDay, int m, int k) {
+    if ((long long)m * k > (long long)bloomDay.size()) return -1;   // m * k can reach 10^11
+    int lo = *min_element(bloomDay.begin(), bloomDay.end());
+    int hi = *max_element(bloomDay.begin(), bloomDay.end());
+    for (int day = lo; day <= hi; day++)
+        if (canMake(bloomDay, day, m, k)) return day;
+    return -1;
+}
+```
+
+**Why too slow:** days span up to 10⁹, and each check walks 10⁵ flowers.
+
+</Approach>
+
+<Approach name="Binary search on the day" level="optimal" time="O(n log D)" space="O(1)">
+
+Search the day in `[min(bloomDay), max(bloomDay)]`:
+
+- `canMake(mid)` → `mid` works. Save it and try an **earlier** day: `hi = mid − 1`.
+- otherwise even fewer flowers are open on earlier days, so skip them: `lo = mid + 1`.
+
+```cpp
+bool canMake(vector<int>& bloomDay, int day, int m, int k) {
+    int run = 0, bouquets = 0;          // run = bloomed flowers in a row
+    for (int b : bloomDay) {
+        if (b <= day) {
+            run++;
+            if (run == k) { bouquets++; run = 0; }   // cut one bouquet
+        } else {
+            run = 0;                    // not bloomed: the row breaks
+        }
+    }
+    return bouquets >= m;
+}
+int minDays(vector<int>& bloomDay, int m, int k) {
+    if ((long long)m * k > (long long)bloomDay.size()) return -1;   // not enough flowers at all
+    int lo = *min_element(bloomDay.begin(), bloomDay.end());
+    int hi = *max_element(bloomDay.begin(), bloomDay.end());
+    int ans = hi;                       // by the last bloom every flower is open
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (canMake(bloomDay, mid, m, k)) {
+            ans = mid;                  // possible, try an earlier day
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;               // wait longer
+        }
+    }
+    return ans;
+}
+```
+
+**Why O(n log D):** log₂(10⁹) ≈ 30 rounds, each walks the row once. 30 × 10⁵ = 3 · 10⁶ operations.
+
+**Why greedy cutting is right:** inside one run of bloomed flowers of length `L`, the most bouquets you can cut is `⌊L / k⌋`, and tying a bouquet as soon as you hold `k` reaches exactly that. Waiting to cut later never gives more.
+
+</Approach>
+
+## Dry run
+
+`bloomDay = [7, 7, 7, 7, 12, 7, 7]`, `m = 2`, `k = 3`. Here `m · k = 6 ≤ 7`, so search `[7, 12]`.
+
+| lo | hi | mid | garden on day mid | bouquets | fits? | ans | next |
+|---|---|---|---|---|---|---|---|
+| 7 | 12 | 9 | `x x x x _ x x` | 1 | ✗ | 12 | lo = 10 |
+| 10 | 12 | 11 | `x x x x _ x x` | 1 | ✗ | 12 | lo = 12 |
+| 12 | 12 | 12 | `x x x x x x x` | 2 | ✓ | 12 | hi = 11 |
+| 12 | 11 | | loop ends | | | **12** | |
+
+On day 9 the walk goes: three bloomed → bouquet 1, the fourth starts a run of 1, flower 5 breaks it, the last two make a run of 2. Only one bouquet.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Linear over days | O(n · D) | O(1) |
+| **Binary search on answer** | **O(n log D)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **`m * k` overflows `int`:** `m` up to 10⁶ and `k` up to 10⁵ give 10¹¹. Multiply in `long long` (my note did this with `1LL * m * k`).
+- **Forgetting the `-1` check:** without it the search returns `max(bloomDay)` even when no day works. The check up front is what makes "`ans` starts at `hi`" safe.
+- **Not resetting the run on an unbloomed flower:** then flowers on both sides of a gap get counted together, and bouquets of non-adjacent flowers sneak in. Example 3 above catches this: day 7 would wrongly say 2 bouquets.
+- **Not resetting the run after cutting a bouquet:** each flower can be used once, so after `run == k` start counting from 0.
+- **`low = 1`** (as in my note) also works, the search just spends a few extra rounds below the first bloom.
+
+## Related
+
+- [Koko Eating Bananas](/binary-search/on-answer/koko-eating-bananas/): the template this page reuses
+- [Find the Smallest Divisor Given a Threshold](/binary-search/on-answer/find-the-smallest-divisor-given-a-threshold/): feasible(d) = rounded sum ≤ threshold
+- [Capacity To Ship Packages Within D Days](/binary-search/on-answer/capacity-to-ship-packages-within-d-days/): another greedy left-to-right check
+- [Magnetic Force Between Two Balls](/binary-search/on-answer/magnetic-force-between-two-balls/): the *maximise* version

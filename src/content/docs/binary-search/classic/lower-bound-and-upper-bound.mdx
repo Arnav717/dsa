@@ -1,0 +1,181 @@
+---
+title: Lower Bound and Upper Bound
+description: Find the first index whose value is at least x (lower bound) or greater than x (upper bound). Linear scan, the binary search with a saved answer, and the STL calls.
+link: https://takeuforward.org/arrays/implement-lower-bound-bs-2/
+gfg: https://takeuforward.org/arrays/implement-upper-bound/
+difficulty: easy
+pattern: Binary search (first true)
+tags: [array, binary-search, lower-bound]
+time: O(log n)
+space: O(1)
+sidebar:
+  order: 2
+source: [Binary Search/1-D Array/Find lowest element which is greater than n.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+You get a sorted array `arr` (duplicates allowed) and a number `x`.
+
+- **Lower bound:** the smallest index `i` with `arr[i] >= x`.
+- **Upper bound:** the smallest index `i` with `arr[i] > x`.
+
+If no index qualifies, the answer is `n` (one past the end, "x would go at the very end").
+
+These two are not puzzles on their own; they are **building blocks**. Search insert position, floor and ceil, first and last occurrence and "count of x" are all one or two calls to them.
+
+## Examples
+
+`arr = [1, 2, 2, 3, 3, 3, 7]` (n = 7)
+
+| x | Lower bound | Upper bound | Why |
+|---|---|---|---|
+| `3` | `3` | `6` | first 3 is at index 3; first value > 3 is the 7 at index 6 |
+| `2` | `1` | `3` | |
+| `5` | `6` | `6` | 5 is missing: both point at where it would be inserted |
+| `0` | `0` | `0` | smaller than everything |
+| `9` | `7` | `7` | bigger than everything: answer is n |
+
+Note that `upper − lower` = how many times `x` appears: for x = 3 that is 6 − 3 = **3** copies.
+
+## Intuition
+
+Picture a queue of people sorted by height. "Lower bound of 170 cm" = the position of the first person who is **at least** 170. Everyone before them is shorter, everyone from them on is 170 or taller.
+
+So if you write `arr[i] >= x` under every element, you always get a row of `false` followed by a row of `true`:
+
+```text
+arr:        1  2  2  3  3  3  7
+arr[i]>=3:  F  F  F  T  T  T  T
+                     ↑ lower bound = first T
+```
+
+> **Lower bound = the first `true` in a sorted false/true row.** Binary search finds it: when `mid` is `true`, save it and look further left for an earlier `true`; when it's `false`, the answer is to the right.
+
+Upper bound is the same search with `arr[i] > x` as the test.
+
+## Approaches
+
+<Approach name="Linear scan" level="brute" time="O(n)" space="O(1)">
+
+Walk from the left and stop at the first index that passes the test.
+
+```cpp
+int lowerBound(vector<int>& arr, int x) {
+    for (int i = 0; i < arr.size(); i++)
+        if (arr[i] >= x) return i;
+    return arr.size();
+}
+int upperBound(vector<int>& arr, int x) {
+    for (int i = 0; i < arr.size(); i++)
+        if (arr[i] > x) return i;
+    return arr.size();
+}
+```
+
+**Why O(n):** if `x` is bigger than everything, every element is checked.
+
+</Approach>
+
+<Approach name="Binary search with a saved answer" level="optimal" time="O(log n)" space="O(1)">
+
+Start with `ans = n` (the "nothing qualifies" answer). Each time `mid` passes the test, it is a candidate: save it and continue on the left half, because an earlier index might also pass.
+
+```cpp
+int lowerBound(vector<int>& arr, int x) {
+    int lo = 0, hi = (int)arr.size() - 1;
+    int ans = arr.size();              // if nothing is >= x, answer is n
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (arr[mid] >= x) {
+            ans = mid;                 // mid could be the answer
+            hi = mid - 1;              // look for an earlier one
+        } else {
+            lo = mid + 1;              // arr[mid] too small, go right
+        }
+    }
+    return ans;
+}
+int upperBound(vector<int>& arr, int x) {
+    int lo = 0, hi = (int)arr.size() - 1;
+    int ans = arr.size();
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (arr[mid] > x) {            // the only change: > instead of >=
+            ans = mid;
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    return ans;
+}
+```
+
+**Why O(log n):** the range halves every round, and the work per round is O(1).
+
+</Approach>
+
+<Approach name="STL lower_bound / upper_bound" time="O(log n)" space="O(1)">
+
+C++ has both built in. They return iterators; subtract `begin()` to get an index.
+
+```cpp
+int lowerBound(vector<int>& arr, int x) {
+    return lower_bound(arr.begin(), arr.end(), x) - arr.begin();
+}
+int upperBound(vector<int>& arr, int x) {
+    return upper_bound(arr.begin(), arr.end(), x) - arr.begin();
+}
+```
+
+Use these in contests and real code. In interviews, be ready to write the loop: it is often what they want to see.
+
+</Approach>
+
+## Dry run
+
+Lower bound, `arr = [3, 5, 8, 15, 19]`, `x = 9`
+
+| lo | hi | mid | arr[mid] | arr[mid] ≥ 9? | ans | next |
+|---|---|---|---|---|---|---|
+| 0 | 4 | 2 | 8 | no | 5 | lo = 3 |
+| 3 | 4 | 3 | 15 | yes | 3 | hi = 2 |
+| 3 | 2 | | loop ends | | **3** | |
+
+Upper bound, `arr = [1, 2, 2, 3, 3, 3, 7]`, `x = 3`
+
+| lo | hi | mid | arr[mid] | arr[mid] > 3? | ans | next |
+|---|---|---|---|---|---|---|
+| 0 | 6 | 3 | 3 | no | 7 | lo = 4 |
+| 4 | 6 | 5 | 3 | no | 7 | lo = 6 |
+| 6 | 6 | 6 | 7 | yes | 6 | hi = 5 |
+| 6 | 5 | | loop ends | | **6** | |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Linear scan | O(n) | O(1) |
+| **Binary search, saved answer** | **O(log n)** | **O(1)** |
+| STL `lower_bound` / `upper_bound` | O(log n) | O(1) |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+The note's loop compares `arr[mid] > n`, where `n` is the **array size**, not the target. It also never sets `ans` and never returns anything, and it mixes `low/high` with `left/right`. The fixed version compares with `x`, saves `ans = mid` on every hit, and returns `ans`. (The note's test `>` makes it an *upper* bound; use `>=` for the lower bound.)
+:::
+
+- **Default answer is `n`, not `-1`.** "Everything is smaller than x" means x belongs at the end, index `n`. Callers check `ans == n` before reading `arr[ans]`.
+- **`>=` vs `>`** is the only difference between the two. Mixing them up is the most common bug in first/last occurrence and floor/ceil.
+- **Count of `x`** = `upperBound(x) − lowerBound(x)`.
+- **Empty array:** both return 0.
+
+## Related
+
+- [Search Insert Position](/binary-search/classic/search-insert-position/): exactly lower bound
+- [Floor and Ceil in a Sorted Array](/binary-search/classic/floor-and-ceil-in-a-sorted-array/): ceil is lower bound, floor is upper bound − 1
+- [Find First and Last Position](/binary-search/classic/find-first-and-last-position-of-element-in-sorted-array/): lower bound and upper bound − 1
+- [Binary Search](/binary-search/classic/binary-search/): the exact-match version

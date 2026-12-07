@@ -1,0 +1,159 @@
+---
+title: Find Minimum in Rotated Sorted Array
+description: Find the smallest element of a rotated sorted array in O(log n). Linear scan, the "take the min of the sorted half" binary search, and the shorter compare-with-hi version.
+lc: 153
+link: https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/
+difficulty: medium
+pattern: Binary search (rotated array, sorted half)
+tags: [array, binary-search]
+time: O(log n)
+space: O(1)
+sidebar:
+  order: 2
+source: [Binary Search/1-D Array/Minimum in Rotated Sorted Array.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+A sorted array of **distinct** integers was rotated between 1 and `n` times, so `[0,1,2,4,5,6,7]` may now look like `[4,5,6,7,0,1,2]` (or be unchanged after `n` rotations). Return its smallest element in O(log n) time.
+
+- `1 ≤ n ≤ 5000`, values distinct, `-5000 ≤ nums[i] ≤ 5000`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `nums = [3,4,5,1,2]` | `1` | `[1,2,3,4,5]` rotated 3 times |
+| `nums = [4,5,6,7,0,1,2]` | `0` | the drop 7 → 0 is where the minimum sits |
+| `nums = [11,13,15,17]` | `11` | not rotated (or rotated `n` times): the first element |
+
+## Intuition
+
+A rotated sorted array is a climb, a single drop, and another climb: `4 5 6 7 ↘ 0 1 2`. The minimum is the cell right after the drop. If there is no drop, it is `nums[0]`.
+
+Split `[lo, hi]` at `mid`. As in [Search in Rotated Sorted Array](/binary-search/rotated/search-in-rotated-sorted-array/), the drop can be on only one side, so one half is sorted. In a sorted half the smallest value is its **first** cell. So:
+
+- left half sorted (`nums[lo] <= nums[mid]`): its best candidate is `nums[lo]`. Record it, then search the right half, where the drop (and maybe something smaller) still is.
+- right half sorted: its best candidate is `nums[mid]`. Record it, then search the left half.
+
+> **Each step: take the first cell of the sorted half as a candidate, then throw that half away.**
+
+## Approaches
+
+<Approach name="Linear scan" level="brute" time="O(n)" space="O(1)">
+
+Walk the array and keep the smallest value seen.
+
+```cpp
+int findMin(vector<int>& nums) {
+    int mn = nums[0];
+    for (int v : nums) mn = min(mn, v);
+    return mn;
+}
+```
+
+**Why O(n):** every element is looked at once. It works on any array, rotated or not.
+
+</Approach>
+
+<Approach name="Binary search, min of the sorted half" level="optimal" time="O(log n)" space="O(1)">
+
+The approach from my note, plus one shortcut: if the whole range `[lo, hi]` is already sorted (`nums[lo] <= nums[hi]`), its minimum is `nums[lo]` and we can stop.
+
+```cpp
+int findMin(vector<int>& nums) {
+    int lo = 0, hi = (int)nums.size() - 1;
+    int ans = INT_MAX;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (nums[lo] <= nums[hi]) {          // whole range sorted: nums[lo] is its min
+            ans = min(ans, nums[lo]);
+            break;
+        }
+        if (nums[lo] <= nums[mid]) {         // left half sorted: its min is nums[lo]
+            ans = min(ans, nums[lo]);
+            lo = mid + 1;                    // drop it, the dip is on the right
+        } else {                             // right half sorted: its min is nums[mid]
+            ans = min(ans, nums[mid]);
+            hi = mid - 1;                    // drop it, the dip is on the left
+        }
+    }
+    return ans;
+}
+```
+
+**Why O(log n):** every round halves `[lo, hi]`, or stops early on a sorted range.
+
+</Approach>
+
+<Approach name="Compare mid with hi" time="O(log n)" space="O(1)">
+
+A shorter loop with no `ans` variable. Compare `nums[mid]` with the **last** cell of the range:
+
+- `nums[mid] > nums[hi]`: going from `mid` to `hi` the values go down somewhere, so the drop is strictly right of `mid`. `lo = mid + 1`.
+- otherwise `mid..hi` climbs, so the minimum is `mid` itself or to its left. `hi = mid` (not `mid - 1`, `mid` may be the answer).
+
+The loop runs while `lo < hi` and ends with `lo == hi` on the minimum.
+
+```cpp
+int findMin(vector<int>& nums) {
+    int lo = 0, hi = (int)nums.size() - 1;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (nums[mid] > nums[hi])
+            lo = mid + 1;     // dip is strictly right of mid
+        else
+            hi = mid;         // mid is on the low part: min is mid or left of it
+    }
+    return nums[lo];
+}
+```
+
+**Why compare with `hi`, not `lo`:** `nums[mid] > nums[lo]` is true both for an unrotated array (minimum on the left) and for a rotated one with the drop on the right, so it cannot tell you which way to go. `nums[hi]` can. This version also gives you the **index** of the minimum, which is what the pivot step of [Search in Rotated Sorted Array](/binary-search/rotated/search-in-rotated-sorted-array/) and the [rotation count](/binary-search/rotated/find-out-how-many-times-an-array-has-been-rotated/) need.
+
+</Approach>
+
+## Dry run
+
+`nums = [4, 5, 6, 7, 0, 1, 2]`, min-of-sorted-half version:
+
+| lo | hi | mid | `nums[lo] <= nums[hi]`? | sorted half | ans | next |
+|---|---|---|---|---|---|---|
+| 0 | 6 | 3 | 4 ≤ 2? no | left (4 ≤ 7) | min(∞, 4) = 4 | lo = 4 |
+| 4 | 6 | 5 | 0 ≤ 2? yes | whole range | min(4, 0) = 0 | break |
+
+Return **0**.
+
+Same array, compare-with-hi version:
+
+| lo | hi | mid | nums[mid] vs nums[hi] | next |
+|---|---|---|---|---|
+| 0 | 6 | 3 | 7 > 2 | lo = 4 |
+| 4 | 6 | 5 | 1 ≤ 2 | hi = 5 |
+| 4 | 5 | 4 | 0 ≤ 1 | hi = 4 |
+| 4 | 4 | | loop ends | return `nums[4]` = **0** |
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Linear scan | O(n) | O(1) | Checker only |
+| **Min of the sorted half** | **O(log n)** | **O(1)** | Same shape as rotated search, easy to remember together |
+| Compare mid with hi | O(log n) | O(1) | You need the index of the minimum, or want the shortest code |
+
+## Edge cases & mistakes
+
+- **Not rotated:** `[11,13,15,17]`. The sorted-range check stops at once with `nums[0]`. The note's version (without that check) also gets it right, just with a few more rounds.
+- **One or two elements:** `[1]` and `[2,1]`. Both versions handle them; test them.
+- **`hi = mid - 1` in the compare-with-hi version** can skip the minimum when `mid` is the minimum. It must be `hi = mid`, and then the loop condition must be `lo < hi` or it never ends.
+- **`ans = 0` as the start value** is wrong when every element is positive. Start from `INT_MAX` (or `nums[0]`).
+- **Duplicates** (`[2,2,2,0,2]`) break both tests. That is [Find Minimum in Rotated Sorted Array II](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array-ii/): when `nums[mid] == nums[hi]`, do `hi--`. Worst case O(n).
+
+## Related
+
+- [Search in Rotated Sorted Array](/binary-search/rotated/search-in-rotated-sorted-array/): same sorted-half check, searching for a target
+- [Find Out How Many Times an Array Has Been Rotated](/binary-search/rotated/find-out-how-many-times-an-array-has-been-rotated/): the index of this minimum
+- [Find Minimum in Rotated Sorted Array II](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array-ii/): duplicates allowed
+- [Find Peak Element](https://leetcode.com/problems/find-peak-element/): another "which way does the slope go at mid" binary search

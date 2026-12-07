@@ -1,0 +1,147 @@
+---
+title: Find Out How Many Times an Array Has Been Rotated
+description: Count how many right rotations turned a sorted array into the given one. The answer is the index of the minimum; linear scan, then two binary searches for that index.
+link: https://www.geeksforgeeks.org/problems/rotation4723/1
+gfg: https://www.geeksforgeeks.org/dsa/find-rotation-count-rotated-sorted-array/
+difficulty: easy
+pattern: Binary search (rotated array, index of minimum)
+tags: [array, binary-search]
+time: O(log n)
+space: O(1)
+sidebar:
+  order: 3
+source: [Binary Search/1-D Array/Find out how many times array has been rotated.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+An array of **distinct** integers was sorted in increasing order and then rotated to the right `k` times (each right rotation moves the last element to the front). Given the result `arr`, return `k`.
+
+- `1 ≤ n ≤ 10⁵`, values distinct.
+- `k` is between `0` and `n - 1` (rotating `n` times gives back the original array).
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `arr = [5,1,2,3,4]` | `1` | `[1,2,3,4,5]` rotated right once |
+| `arr = [1,2,3,4,5]` | `0` | already sorted |
+| `arr = [3,4,5,1,2]` | `3` | `[1,2,3,4,5]` → `[5,1,2,3,4]` → `[4,5,1,2,3]` → `[3,4,5,1,2]` |
+
+## Intuition
+
+Before rotating, the smallest element sat at index 0. Each right rotation pushes every element one step right, so after `k` rotations the smallest element sits at index `k`.
+
+> **Number of rotations = index of the minimum element.**
+
+So this is [Find Minimum in Rotated Sorted Array](/binary-search/rotated/find-minimum-in-rotated-sorted-array/), except you return *where* the minimum is instead of its value.
+
+## Approaches
+
+<Approach name="Linear scan for the minimum's index" level="brute" time="O(n)" space="O(1)">
+
+```cpp
+int findKRotation(vector<int>& arr) {
+    int idx = 0;
+    for (int i = 1; i < arr.size(); i++)
+        if (arr[i] < arr[idx]) idx = i;
+    return idx;          // index of the smallest = number of rotations
+}
+```
+
+**Why O(n):** one pass over the array.
+
+</Approach>
+
+<Approach name="Binary search, min of the sorted half (track the index)" level="optimal" time="O(log n)" space="O(1)">
+
+The same loop as the find-minimum page. Each round, the first cell of the sorted half is a candidate; whenever a candidate beats the best so far, store its value **and its index**.
+
+```cpp
+int findKRotation(vector<int>& arr) {
+    int lo = 0, hi = (int)arr.size() - 1;
+    int ans = INT_MAX, idx = 0;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (arr[lo] <= arr[hi]) {               // sorted range: arr[lo] is its min
+            if (arr[lo] < ans) { ans = arr[lo]; idx = lo; }
+            break;
+        }
+        if (arr[lo] <= arr[mid]) {              // left half sorted
+            if (arr[lo] < ans) { ans = arr[lo]; idx = lo; }
+            lo = mid + 1;
+        } else {                                // right half sorted
+            if (arr[mid] < ans) { ans = arr[mid]; idx = mid; }
+            hi = mid - 1;
+        }
+    }
+    return idx;
+}
+```
+
+**Why O(log n):** every round halves `[lo, hi]`.
+
+</Approach>
+
+<Approach name="Compare mid with hi" time="O(log n)" space="O(1)">
+
+The short version ends with `lo` sitting on the minimum, so the index comes for free. See the find-minimum page for why it compares with `hi`.
+
+```cpp
+int findKRotation(vector<int>& arr) {
+    int lo = 0, hi = (int)arr.size() - 1;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (arr[mid] > arr[hi]) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+```
+
+**Why O(log n):** same halving, and no extra variables.
+
+</Approach>
+
+## Dry run
+
+`arr = [4, 5, 6, 7, 0, 1, 2, 3]` (sorted array rotated 4 times), min-of-sorted-half version:
+
+| lo | hi | mid | `arr[lo] <= arr[hi]`? | sorted half | ans, idx | next |
+|---|---|---|---|---|---|---|
+| 0 | 7 | 3 | 4 ≤ 3? no | left (4 ≤ 7) | 4, 0 | lo = 4 |
+| 4 | 7 | 5 | 0 ≤ 3? yes | whole range | 0, 4 | break |
+
+Return **4**.
+
+Compare-with-hi version, same array:
+
+| lo | hi | mid | arr[mid] vs arr[hi] | next |
+|---|---|---|---|---|
+| 0 | 7 | 3 | 7 > 3 | lo = 4 |
+| 4 | 7 | 5 | 1 ≤ 3 | hi = 5 |
+| 4 | 5 | 4 | 0 ≤ 1 | hi = 4 |
+| 4 | 4 | | loop ends | return **4** |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Linear scan | O(n) | O(1) |
+| **Min of sorted half, with index** | **O(log n)** | **O(1)** |
+| Compare mid with hi | O(log n) | O(1) |
+
+## Edge cases & mistakes
+
+- **Not rotated:** the answer is `0`. The first check sees a sorted range and stops with `idx = 0`.
+- **Left vs right rotation:** the problem rotates to the **right**. If a variant rotates to the left `k` times, the minimum lands at index `(n - k) % n`, so the answer is `(n - idx) % n`.
+- **Storing only the value:** easy slip when copying the find-minimum code. You need `idx` updated in the same `if` as `ans`.
+- **Duplicates** make "which half is sorted" ambiguous (`[2,2,2,0,2]`). Then shrink with `hi--` when `arr[mid] == arr[hi]`, and the worst case is O(n).
+
+## Related
+
+- [Find Minimum in Rotated Sorted Array](/binary-search/rotated/find-minimum-in-rotated-sorted-array/): the same search, returning the value
+- [Search in Rotated Sorted Array](/binary-search/rotated/search-in-rotated-sorted-array/): find a target in the same kind of array
+- [Check if Array Is Sorted and Rotated](https://leetcode.com/problems/check-if-array-is-sorted-and-rotated/): count the drops, at most one

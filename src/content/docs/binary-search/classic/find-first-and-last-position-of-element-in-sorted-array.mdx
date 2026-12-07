@@ -1,0 +1,187 @@
+---
+title: Find First and Last Position of Element in Sorted Array
+description: Return the first and last index of a target in a sorted array with duplicates. Linear scan, two binary searches that keep going after a match, and the lower/upper bound version.
+lc: 34
+link: https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/
+difficulty: medium
+pattern: Binary search (first / last occurrence)
+tags: [array, binary-search, lower-bound]
+time: O(log n)
+space: O(1)
+sidebar:
+  order: 5
+source: [Binary Search/1-D Array/First and Last occurrence of x.md, Binary Search/1-D Array/Floor and ceil in sorted array.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+You get an array `nums` sorted in non-decreasing order (so **duplicates are allowed**) and a `target`. Return `[first, last]`: the first and last index where `target` appears, or `[-1, -1]` if it is not there. Must run in O(log n).
+
+- `0 ≤ n ≤ 10⁵` (the array can be empty), `-10⁹ ≤ nums[i], target ≤ 10⁹`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `nums = [5,7,7,8,8,10], target = 8` | `[3,4]` | the two 8s sit at indexes 3 and 4 |
+| `nums = [5,7,7,8,8,10], target = 6` | `[-1,-1]` | no 6 |
+| `nums = [], target = 0` | `[-1,-1]` | empty array |
+| `nums = [2,2,2], target = 2` | `[0,2]` | the whole array is the target |
+
+## Intuition
+
+Equal values in a sorted array always sit next to each other, like all the "Sharma"s in a phone book. So the answer is one block, and you only need its two edges.
+
+Plain binary search stops at the **first** 8 it happens to hit, which might be in the middle of the block. The fix is one change:
+
+> **On a match, save `mid` as the answer and keep searching.** For the first position, keep searching **left** (`hi = mid - 1`). For the last, keep searching **right** (`lo = mid + 1`).
+
+The saved answer can only improve: every later match is further toward the edge you are looking for. When `lo` passes `hi`, the saved index is the edge. Two searches, O(log n) each.
+
+## Approaches
+
+<Approach name="Linear scan" level="brute" time="O(n)" space="O(1)">
+
+Walk the array once. The first match sets `first`; every match updates `last`.
+
+```cpp
+vector<int> searchRange(vector<int>& nums, int target) {
+    int first = -1, last = -1;
+    for (int i = 0; i < nums.size(); i++) {
+        if (nums[i] == target) {
+            if (first == -1) first = i;
+            last = i;
+        }
+    }
+    return {first, last};
+}
+```
+
+**Why not enough:** O(n). With all elements equal to the target, any "find one, then walk outwards" idea is O(n) too.
+
+</Approach>
+
+<Approach name="Two binary searches, keep going after a match" level="optimal" time="O(log n)" space="O(1)">
+
+One helper with a flag. A match saves `mid` and moves toward the requested edge; otherwise it is normal binary search. If the first search finds nothing, the target is missing and the second search is skipped.
+
+```cpp
+int findBound(vector<int>& nums, int target, bool first) {
+    int lo = 0, hi = (int)nums.size() - 1, ans = -1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (nums[mid] == target) {
+            ans = mid;                  // found one, but maybe not the edge
+            if (first) hi = mid - 1;    // keep looking left
+            else lo = mid + 1;          // keep looking right
+        } else if (nums[mid] < target) {
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return ans;
+}
+vector<int> searchRange(vector<int>& nums, int target) {
+    int first = findBound(nums, target, true);
+    if (first == -1) return {-1, -1};
+    return {first, findBound(nums, target, false)};
+}
+```
+
+**Why O(log n):** two binary searches, each halving its range every round.
+
+</Approach>
+
+<Approach name="Lower bound and upper bound" time="O(log n)" space="O(1)">
+
+The block of `target` starts at the [lower bound](/binary-search/classic/lower-bound-and-upper-bound/) (first `>= target`) and ends right before the upper bound (first `> target`). If the lower bound is `n` or holds a different value, the target is missing.
+
+```cpp
+int lowerBound(vector<int>& nums, int x) {
+    int lo = 0, hi = (int)nums.size() - 1, ans = nums.size();
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (nums[mid] >= x) { ans = mid; hi = mid - 1; }
+        else lo = mid + 1;
+    }
+    return ans;
+}
+int upperBound(vector<int>& nums, int x) {
+    int lo = 0, hi = (int)nums.size() - 1, ans = nums.size();
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (nums[mid] > x) { ans = mid; hi = mid - 1; }
+        else lo = mid + 1;
+    }
+    return ans;
+}
+vector<int> searchRange(vector<int>& nums, int target) {
+    int lb = lowerBound(nums, target);
+    if (lb == nums.size() || nums[lb] != target) return {-1, -1};   // target absent
+    return {lb, upperBound(nums, target) - 1};
+}
+```
+
+Same cost. Pick this one if you already have lower/upper bound written (or use `equal_range` from the STL).
+
+</Approach>
+
+## Visualize it
+
+Purple = still in the search range, grey = thrown away, red = `mid` was not the target, green = a match (saved in `ans`). The first search runs, then the second one starts over with the first edge kept green.
+
+<Stepper client:visible trace="find-first-and-last-position-of-element-in-sorted-array" />
+
+## Dry run
+
+`nums = [2, 4, 6, 8, 8, 8, 11, 13]`, `target = 8`
+
+First position (`first = true`, on a match go left):
+
+| lo | hi | mid | nums[mid] | action | ans |
+|---|---|---|---|---|---|
+| 0 | 7 | 3 | 8 | match, hi = 2 | 3 |
+| 0 | 2 | 1 | 4 | 4 < 8, lo = 2 | 3 |
+| 2 | 2 | 2 | 6 | 6 < 8, lo = 3 | 3 |
+| 3 | 2 | | loop ends | | **3** |
+
+Last position (`first = false`, on a match go right):
+
+| lo | hi | mid | nums[mid] | action | ans |
+|---|---|---|---|---|---|
+| 0 | 7 | 3 | 8 | match, lo = 4 | 3 |
+| 4 | 7 | 5 | 8 | match, lo = 6 | 5 |
+| 6 | 7 | 6 | 11 | 11 > 8, hi = 5 | 5 |
+| 6 | 5 | | loop ends | | **5** |
+
+Answer `[3, 5]`: three copies of 8.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Linear scan | O(n) | O(1) |
+| **Two binary searches (keep going)** | **O(log n)** | **O(1)** |
+| Lower bound + upper bound − 1 | O(log n) | O(1) |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+The note says the count of occurrences is "last occurrence minus first occurrence". That is one short: with 8 at indexes 3, 4 and 5 there are **three** copies, and 5 − 3 = 2. The count is `last − first + 1` (or `upperBound − lowerBound`, with no `+ 1`), and `0` when the target is missing.
+:::
+
+- **Stopping at the first match** (plain binary search) returns some index inside the block, not an edge.
+- **Empty array:** `hi = -1`, the loop never runs, `first = -1`. Write `(int)nums.size() - 1` so it does not wrap around as unsigned.
+- **In the bound version, check `lb == nums.size()` before reading `nums[lb]`**, or a target bigger than everything reads past the end.
+- **Skip the second search when the first returns `-1`**: it cannot find anything either.
+
+## Related
+
+- [Lower Bound and Upper Bound](/binary-search/classic/lower-bound-and-upper-bound/): the building blocks of the third approach
+- [Binary Search](/binary-search/classic/binary-search/): the version that stops at any match
+- [Floor and Ceil in a Sorted Array](/binary-search/classic/floor-and-ceil-in-a-sorted-array/): same "save and keep going" idea
+- [Count of an element in a sorted array](https://www.geeksforgeeks.org/problems/number-of-occurrence2259/1): `last − first + 1`

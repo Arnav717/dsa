@@ -1,0 +1,160 @@
+---
+title: Binary Search
+description: Find a target's index in a sorted array. Linear scan, then iterative and recursive binary search, with why lo, hi and mid work and why the loop stops.
+lc: 704
+link: https://leetcode.com/problems/binary-search/
+difficulty: easy
+pattern: Binary search (exact match)
+tags: [array, binary-search]
+time: O(log n)
+space: O(1)
+sidebar:
+  order: 1
+source: [Binary Search/1-D Array/Binary Search basics.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+You get an array `nums` sorted in increasing order and a number `target`. Return the index of `target` in `nums`, or `-1` if it is not there. The solution must run in O(log n).
+
+- `1 ≤ n ≤ 10⁴`, all values are **distinct**, `nums` is sorted ascending.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `nums = [-1,0,3,5,9,12], target = 9` | `4` | `nums[4] = 9` |
+| `nums = [-1,0,3,5,9,12], target = 2` | `-1` | 2 would sit between 0 and 3, but it isn't there |
+| `nums = [5], target = 5` | `0` | one element, and it matches |
+
+## Intuition
+
+Think of finding a word in a paper dictionary. You don't read page 1, then page 2. You open the middle, see that your word comes *later* in the alphabet, and from then on you ignore the whole first half. One look throws away half the book.
+
+A sorted array lets you do the same. Look at the middle element:
+
+- equal to `target` → done.
+- smaller than `target` → the middle **and everything to its left** are too small. Search only the right part.
+- bigger than `target` → the middle and everything to its right are too big. Search only the left part.
+
+Three variables describe "the part still worth searching":
+
+- `lo`: first index that could still hold the target.
+- `hi`: last index that could still hold the target.
+- `mid = lo + (hi - lo) / 2`: the index we look at this round.
+
+> **Invariant: if `target` is in the array, it is somewhere in `nums[lo..hi]`.** Every step keeps that true and makes the range smaller.
+
+**Why the loop ends:** each round either returns or moves `lo` to `mid + 1` or `hi` to `mid - 1`, so the range `[lo, hi]` shrinks by at least one (in fact by about half). Once `lo > hi` the range is empty. Because of the invariant, an empty range means the target is not in the array, so we return `-1`. That is why the condition is `lo <= hi`: when `lo == hi` there is still one cell left to check.
+
+## Approaches
+
+<Approach name="Linear scan" level="brute" time="O(n)" space="O(1)">
+
+Check every index from left to right. It works on any array, sorted or not, so it ignores the one thing that makes this problem easy.
+
+```cpp
+int search(vector<int>& nums, int target) {
+    for (int i = 0; i < nums.size(); i++)
+        if (nums[i] == target) return i;
+    return -1;
+}
+```
+
+**Why O(n):** in the worst case (target missing or last) every element is checked once.
+
+</Approach>
+
+<Approach name="Iterative binary search" level="optimal" time="O(log n)" space="O(1)">
+
+Keep `lo` and `hi`, look at `mid`, and throw away the half that cannot hold the target.
+
+```cpp
+int search(vector<int>& nums, int target) {
+    int lo = 0, hi = (int)nums.size() - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;      // same as (lo + hi) / 2, but cannot overflow
+        if (nums[mid] == target) return mid;
+        if (nums[mid] < target) lo = mid + 1;   // target is to the right of mid
+        else hi = mid - 1;                      // target is to the left of mid
+    }
+    return -1;   // lo passed hi: nothing left to search
+}
+```
+
+**Why O(log n):** every round halves the range. Starting from n cells, after k rounds about n / 2ᵏ remain, so at most ⌊log₂ n⌋ + 1 rounds. For n = 10⁴ that is 14 looks instead of 10 000.
+
+</Approach>
+
+<Approach name="Recursive binary search" time="O(log n)" space="O(log n)">
+
+The same idea written as "search `[lo, hi]`; if it's empty, give up; else check `mid` and search one half". The empty-range check `lo > hi` is the base case, exactly the moment the loop above would stop.
+
+```cpp
+int bs(vector<int>& nums, int lo, int hi, int target) {
+    if (lo > hi) return -1;                    // empty range: not here
+    int mid = lo + (hi - lo) / 2;
+    if (nums[mid] == target) return mid;
+    if (nums[mid] < target) return bs(nums, mid + 1, hi, target);
+    return bs(nums, lo, mid - 1, target);
+}
+int search(vector<int>& nums, int target) {
+    return bs(nums, 0, (int)nums.size() - 1, target);
+}
+```
+
+**Why O(log n) space:** each call waits for the next one, so up to log₂ n calls sit on the call stack at once. The iterative version needs none of that, which is why it is the default.
+
+</Approach>
+
+## Visualize it
+
+Purple = still in the search range, grey = thrown away, blue = the `mid` being checked, red = `mid` didn't match, green = found.
+
+<Stepper client:visible trace="binary-search" />
+
+## Dry run
+
+`nums = [3, 4, 6, 7, 9, 12, 16, 17]`, `target = 6`
+
+| lo | hi | mid | nums[mid] | compare | next |
+|---|---|---|---|---|---|
+| 0 | 7 | 3 | 7 | 7 > 6 | hi = 2 |
+| 0 | 2 | 1 | 4 | 4 < 6 | lo = 2 |
+| 2 | 2 | 2 | 6 | equal | return **2** |
+
+Same array, `target = 10` (missing):
+
+| lo | hi | mid | nums[mid] | compare | next |
+|---|---|---|---|---|---|
+| 0 | 7 | 3 | 7 | 7 < 10 | lo = 4 |
+| 4 | 7 | 5 | 12 | 12 > 10 | hi = 4 |
+| 4 | 4 | 4 | 9 | 9 < 10 | lo = 5 |
+| 5 | 4 | | lo > hi | | return **-1** |
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Linear scan | O(n) | O(1) | Array is not sorted |
+| **Iterative binary search** | **O(log n)** | **O(1)** | Default |
+| Recursive binary search | O(log n) | O(log n) | When recursion reads more naturally (e.g. explaining it) |
+
+## Edge cases & mistakes
+
+- **`mid = (lo + hi) / 2` can overflow** when `lo + hi` passes `INT_MAX` (≈ 2.1 × 10⁹). Not with n ≤ 10⁴, but in "binary search on answer" problems the range is often up to 10⁹, and there it breaks. `lo + (hi - lo) / 2` never overflows. Make it a habit.
+- **`while (lo < hi)` with `hi = mid - 1`** skips the last cell: for `[5], target = 5` the loop never runs. With this style of updates the condition must be `lo <= hi`.
+- **`lo = mid` or `hi = mid`** instead of `mid ± 1` can loop forever when `lo + 1 == hi` (mid stays the same). Only use `hi = mid` with `while (lo < hi)`, as in [First Bad Version](/binary-search/classic/first-bad-version/).
+- **Empty array:** `hi = -1`, the loop doesn't run, return `-1`. Write `(int)nums.size() - 1`: `nums.size() - 1` on an empty vector is a huge unsigned number.
+- **Unsorted input:** binary search silently gives wrong answers. It only works because sorting tells you which half to drop.
+
+## Related
+
+- [Lower Bound and Upper Bound](/binary-search/classic/lower-bound-and-upper-bound/): first index with `nums[i] ≥ x`, the building block for most variants
+- [Search Insert Position](/binary-search/classic/search-insert-position/): where the target would go if missing
+- [Find First and Last Position](/binary-search/classic/find-first-and-last-position-of-element-in-sorted-array/): duplicates allowed
+- [Search in Rotated Sorted Array](https://leetcode.com/problems/search-in-rotated-sorted-array/): the array is sorted, then rotated
+- [Guess Number Higher or Lower](https://leetcode.com/problems/guess-number-higher-or-lower/): the same loop against an API
