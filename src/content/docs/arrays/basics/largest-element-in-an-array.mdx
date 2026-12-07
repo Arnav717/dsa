@@ -1,0 +1,110 @@
+---
+title: Largest Element in an Array
+description: Return the biggest value in an array. Sorting first, then the single linear scan that keeps a running maximum.
+link: https://www.geeksforgeeks.org/problems/largest-element-in-array4009/1
+gfg: https://takeuforward.org/data-structure/find-the-largest-element-in-an-array/
+difficulty: easy
+pattern: Linear scan, running maximum
+tags: [array]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 1
+source: [arrays/easy/Largest Element in an array.md, arrays/easy/Basics.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+You get an array `arr` of `n` integers. Return the **largest** value in it.
+
+- `1 ≤ n ≤ 10⁵` (the array is never empty).
+- Values can repeat; return the value, not its position.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[1, 8, 7, 56, 90]` | `90` | 90 is bigger than every other value |
+| `[5, 5, 5, 5]` | `5` | all equal, so the largest is 5 |
+| `[10]` | `10` | a single element is the largest |
+| `[-3, -7, -1, -9]` | `-1` | with only negatives, the one closest to 0 wins |
+
+## Intuition
+
+Picture a line of people and you want the tallest. You don't need to line them up by height. Walk along the line holding a card with "tallest so far". Each time you meet someone taller, write the new height on the card. At the end of the line, the card has the answer.
+
+A quick refresher on arrays from my notes: an array stores values **side by side in memory**, so `arr[i]` is found with `base address + i × size of element`. That is why reading any element is O(1), and why a left-to-right walk is cheap.
+
+> **Keep one variable `best` = largest value seen so far. Every element either beats it or doesn't.**
+
+## Approaches
+
+<Approach name="Sort, take the last" level="brute" time="O(n log n)" space="O(1)">
+
+After sorting in increasing order, the largest value sits at the end.
+
+```cpp
+int largest(vector<int>& arr) {
+    sort(arr.begin(), arr.end());   // smallest ... largest
+    return arr.back();              // last one is the biggest
+}
+```
+
+**Why O(n log n):** sorting dominates. It also changes the caller's array, which you may not want. It does far more work than needed: we only need one value, not the full order.
+
+</Approach>
+
+<Approach name="One pass, running maximum" level="optimal" time="O(n)" space="O(1)">
+
+Start `best` at `arr[0]` (not at 0: if every value is negative, 0 would be a wrong answer). Compare each later element with `best` and keep the bigger one.
+
+```cpp
+int largest(vector<int>& arr) {
+    int best = arr[0];              // first element is the best so far
+    for (int i = 1; i < arr.size(); i++)
+        if (arr[i] > best) best = arr[i];
+    return best;
+}
+```
+
+**Why O(n):** every element is looked at exactly once, with one comparison each. Any correct method must look at every element at least once (the one you skip could be the largest), so O(n) is the best possible.
+
+</Approach>
+
+## Dry run
+
+`arr = [3, 9, 2, 9, 1]`
+
+| i | arr[i] | arr[i] > best? | best after |
+|---|---|---|---|
+| start | | | 3 |
+| 1 | 9 | yes | 9 |
+| 2 | 2 | no | 9 |
+| 3 | 9 | no (equal) | 9 |
+| 4 | 1 | no | 9 |
+
+Answer: `9`.
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Sort | O(n log n) | O(1) (in place) | You need the sorted array anyway |
+| **Running max** | **O(n)** | **O(1)** | Default answer |
+
+## Edge cases & mistakes
+
+- **All negatives:** starting `best = 0` returns 0, which is not even in the array. Start from `arr[0]` (or `INT_MIN`).
+- **One element:** the loop does not run; `arr[0]` is returned.
+- **Duplicates of the max:** `>` vs `>=` doesn't change the value returned. It only matters if you also track the **index** (first vs last occurrence).
+- **Empty array:** not allowed here; `arr[0]` would be undefined behaviour. Guard it if your version allows `n = 0`.
+- In C++ the one-liner is `*max_element(arr.begin(), arr.end())`, the same O(n) scan.
+
+## Related
+
+- [Second Largest Element](/arrays/basics/second-largest-element-in-an-array/): track the top two in one pass
+- [Third Maximum Number](https://leetcode.com/problems/third-maximum-number/): same idea with three slots
+- [Best Time to Buy and Sell Stock](/arrays/basics/best-time-to-buy-and-sell-stock/): a running minimum instead of maximum
+- [Max Consecutive Ones](/arrays/basics/max-consecutive-ones/): running maximum over run lengths

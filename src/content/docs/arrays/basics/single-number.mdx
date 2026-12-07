@@ -1,0 +1,135 @@
+---
+title: Single Number
+description: Every value appears twice except one; find it. Counting with nested loops, a frequency map, and the O(1)-space XOR trick.
+lc: 136
+link: https://leetcode.com/problems/single-number/
+difficulty: easy
+pattern: XOR cancellation
+tags: [array, bit-manipulation, hashing]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 13
+source: [arrays/easy/Find the number that appears once.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+In `nums`, every value appears **exactly twice** except one value, which appears once. Return that value.
+
+- `1 ≤ n ≤ 3 × 10⁴`, `-3 × 10⁴ ≤ nums[i] ≤ 3 × 10⁴` (negatives are allowed).
+- Follow-up: O(n) time and O(1) extra space.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[2, 2, 1]` | `1` | 2 has a partner, 1 doesn't |
+| `[4, 1, 2, 1, 2]` | `4` | |
+| `[1]` | `1` | |
+| `[-3, 7, 7]` | `-3` | negatives work the same |
+
+## Intuition
+
+Socks in a drawer: every sock has a matching twin except one. Pair them off and throw pairs away; the sock left in your hand is the answer.
+
+XOR does exactly this "pair off and throw away":
+
+- `a ^ a = 0` (a pair disappears)
+- `a ^ 0 = a` (the lonely one survives)
+- XOR doesn't care about order, so the pairs don't need to be next to each other.
+
+> **XOR every number together. All pairs cancel to 0; what remains is the single number.**
+
+## Approaches
+
+<Approach name="Count each value" level="brute" time="O(n²)" space="O(1)">
+
+For each element, count its appearances across the array. The one with count 1 is the answer.
+
+```cpp
+int singleNumber(vector<int>& nums) {
+    int n = nums.size();
+    for (int i = 0; i < n; i++) {
+        int cnt = 0;
+        for (int j = 0; j < n; j++)          // how many times does nums[i] appear?
+            if (nums[j] == nums[i]) cnt++;
+        if (cnt == 1) return nums[i];
+    }
+    return -1;                               // never reached
+}
+```
+
+**Why O(n²):** a full scan for every element.
+
+</Approach>
+
+<Approach name="Frequency map" level="better" time="O(n)" space="O(n)">
+
+Count every value in a hash map, then return the one with count 1. A map (not an array indexed by value) handles negative numbers and doesn't need to know the maximum.
+
+```cpp
+int singleNumber(vector<int>& nums) {
+    unordered_map<int, int> freq;            // works for negatives too
+    for (int x : nums) freq[x]++;
+    for (auto& [val, cnt] : freq)
+        if (cnt == 1) return val;
+    return -1;
+}
+```
+
+**Why O(n):** one pass to count, one pass over at most n/2 + 1 keys. Space O(n) for the map.
+
+</Approach>
+
+<Approach name="XOR everything" level="optimal" time="O(n)" space="O(1)">
+
+```cpp
+int singleNumber(vector<int>& nums) {
+    int x = 0;
+    for (int v : nums) x ^= v;               // pairs cancel: a ^ a = 0
+    return x;
+}
+```
+
+**Why O(n):** one pass, one XOR per element, one variable.
+
+</Approach>
+
+## Dry run
+
+`nums = [4, 1, 2, 1, 2]` (binary in brackets)
+
+| v | x before | x ^ v | x after |
+|---|---|---|---|
+| 4 | 0 (000) | 000 ^ 100 | 4 (100) |
+| 1 | 4 (100) | 100 ^ 001 | 5 (101) |
+| 2 | 5 (101) | 101 ^ 010 | 7 (111) |
+| 1 | 7 (111) | 111 ^ 001 | 6 (110) |
+| 2 | 6 (110) | 110 ^ 010 | **4** (100) |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Count each | O(n²) | O(1) |
+| Frequency map | O(n) | O(n) |
+| **XOR** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+The hashing code wrote `hash[maxi] = [0];` inside the loop that finds the maximum, which is not valid C++ and never allocates a table of size `max + 1`. Even fixed, an array indexed by value breaks on **negative numbers**, which LC 136 allows. Use `unordered_map<int, int>` (as above), or the XOR version.
+:::
+
+- **One element:** XOR of one value is the value.
+- **Zero as the answer:** `[0, 5, 5]` → 0. XOR handles it; a "return the first non-zero" shortcut would not.
+- XOR only works because every other value appears an **even** number of times. If they appear three times ([Single Number II](https://leetcode.com/problems/single-number-ii/)), you need bit counting instead.
+
+## Related
+
+- [Missing Number](/arrays/basics/missing-number/): the same cancellation between indices and values
+- [Single Number II](https://leetcode.com/problems/single-number-ii/): others appear three times
+- [Single Number III](https://leetcode.com/problems/single-number-iii/): two singles; split by a set bit of their XOR

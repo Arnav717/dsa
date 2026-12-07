@@ -1,0 +1,136 @@
+---
+title: Check if Array Is Sorted and Rotated
+description: Decide whether an array is a sorted array turned around some point. The plain sorted check, trying every rotation, and the one-pass "count the drops" trick.
+lc: 1752
+link: https://leetcode.com/problems/check-if-array-is-sorted-and-rotated/
+difficulty: easy
+pattern: Linear scan, count order breaks
+tags: [array]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 3
+source: [arrays/easy/Check if array is sorted.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Return `true` if `nums` could be made by taking an array sorted in **non-decreasing** order and rotating it (moving some prefix to the back). Rotating by 0 counts, so an already sorted array is `true`.
+
+- `1 ≤ n ≤ 100`, values `1 … 100`, duplicates allowed.
+
+Warm-up first: **is the array sorted at all?** That is the check from my notes, and the rotated version builds on it.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[3, 4, 5, 1, 2]` | `true` | `[1, 2, 3, 4, 5]` rotated so it starts at 3 |
+| `[2, 1, 3, 4]` | `false` | no starting point gives a sorted order |
+| `[1, 2, 3]` | `true` | sorted, rotated by 0 |
+| `[1, 1, 1]` | `true` | equal values are allowed next to each other |
+
+## Intuition
+
+Picture the numbers written around a **clock face**, in order. A sorted array read from 12 o'clock climbs (or stays flat) all the way round, and drops **once**: from the biggest value back to the smallest when you pass 12 again. Rotating only changes where you start reading. It never adds a new drop.
+
+So walk the circle and count drops (`nums[i] > nums[i+1]`, with the last element compared to the first):
+
+> **Sorted and rotated ⇔ at most one drop around the circle.**
+
+Zero drops happens only when every value is equal.
+
+## Approaches
+
+<Approach name="Warm-up: is it sorted?" time="O(n)" space="O(1)">
+
+From my notes: each element must be at least as big as the one before it. One step down and the answer is no.
+
+```cpp
+bool isSorted(vector<int>& a) {
+    for (int i = 1; i < a.size(); i++)
+        if (a[i] < a[i - 1]) return false;   // a step down breaks the order
+    return true;
+}
+```
+
+**Why O(n):** one comparison per neighbour pair, stop early at the first break.
+
+</Approach>
+
+<Approach name="Try every rotation" level="brute" time="O(n²)" space="O(1)">
+
+For each possible starting index `r`, read the array as a circle from `r` and run the sorted check. If any start works, the answer is true.
+
+```cpp
+bool check(vector<int>& nums) {
+    int n = nums.size();
+    for (int r = 0; r < n; r++) {            // try every starting point
+        bool ok = true;
+        for (int i = 1; i < n && ok; i++)
+            if (nums[(r + i) % n] < nums[(r + i - 1) % n]) ok = false;
+        if (ok) return true;
+    }
+    return false;
+}
+```
+
+**Why O(n²):** n starting points, each checked in O(n). Fine for n ≤ 100, but it repeats the same comparisons over and over.
+
+</Approach>
+
+<Approach name="Count the drops" level="optimal" time="O(n)" space="O(1)">
+
+Compare each element with the next one, wrapping the last back to the first with `% n`. Count the places where the value goes down.
+
+```cpp
+bool check(vector<int>& nums) {
+    int n = nums.size(), drops = 0;
+    for (int i = 0; i < n; i++)
+        if (nums[i] > nums[(i + 1) % n])     // compare with next, wrapping around
+            drops++;
+    return drops <= 1;
+}
+```
+
+**Why O(n):** one pass over n pairs.
+**Why the wrap-around pair matters:** `[3, 4, 5, 1, 2, 4]` has only one drop inside (5 → 1), but reading on from the end, 4 → 3 is a second drop. Without the wrap it would wrongly say true.
+
+</Approach>
+
+## Dry run
+
+`nums = [3, 4, 5, 1, 2]`
+
+| i | nums[i] | next (index) | drop? | drops |
+|---|---|---|---|---|
+| 0 | 3 | 4 (1) | no | 0 |
+| 1 | 4 | 5 (2) | no | 0 |
+| 2 | 5 | 1 (3) | **yes** | 1 |
+| 3 | 1 | 2 (4) | no | 1 |
+| 4 | 2 | 3 (0, wrap) | no | 1 |
+
+`drops = 1 ≤ 1` → `true`.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Is sorted (warm-up) | O(n) | O(1) |
+| Every rotation | O(n²) | O(1) |
+| **Count drops** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Forgetting the wrap pair** (`nums[n-1]` vs `nums[0]`): `[2, 1, 3, 4]` has one inner drop (2 → 1), and only the wrap pair 4 → 2 reveals the second.
+- **Strict vs non-strict:** use `>` for a drop. Equal neighbours (`[1, 1, 1]`, `[6, 10, 6]`) are not drops.
+- **One element:** compared with itself, no drop, `true`.
+- In the warm-up, my note had `return 0; break;`. The `break` after `return` never runs; it is harmless but can be deleted.
+
+## Related
+
+- [Search in Rotated Sorted Array](https://leetcode.com/problems/search-in-rotated-sorted-array/): binary search on the same shape
+- [Find Minimum in Rotated Sorted Array](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/): the minimum sits right after the drop
+- [Rotate Array](/arrays/basics/rotate-array/): how the rotation is made

@@ -1,0 +1,117 @@
+---
+title: Union of Two Sorted Arrays
+description: Merge two sorted arrays into one sorted list of distinct values. A set, then the two-pointer merge that skips repeats.
+link: https://www.geeksforgeeks.org/problems/union-of-two-sorted-arrays-1587115621/1
+difficulty: medium
+pattern: Two pointers (merge)
+tags: [array, two-pointers, sorting]
+time: O(n1 + n2)
+space: O(1) extra
+sidebar:
+  order: 10
+source: [arrays/easy/Union of 2 sorted arrays.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+You get two arrays `a` and `b`, each sorted in non-decreasing order (they may contain duplicates). Return their **union**: every value that appears in either array, **once**, in sorted order.
+
+- `1 ≤ n1, n2 ≤ 10⁵`.
+- The output itself is the only big allocation you need.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `a = [1,2,3,4,6]`, `b = [3,6,7,8]` | `[1,2,3,4,6,7,8]` | 3 and 6 are in both but appear once |
+| `a = [1,1,2,3]`, `b = [2,2,4]` | `[1,2,3,4]` | repeats inside one array are dropped too |
+| `a = [2,2,3,4,5]`, `b = [1,1,2,3,4]` | `[1,2,3,4,5]` | |
+
+## Intuition
+
+Two queues of people, each sorted by height, need to merge into one sorted line at a door, and the doorman refuses anyone whose height equals the **last person let in**.
+
+- Compare the fronts of both queues; let the shorter one in.
+- Because both queues are sorted, whatever enters is always ≥ everything already inside. So a duplicate can only ever equal the **last** value let in.
+
+> **Merge like merge sort, and push `x` only if `res` is empty or `res.back() != x`.**
+
+## Approaches
+
+<Approach name="Put everything in a set" level="brute" time="O((n1 + n2) log(n1 + n2))" space="O(n1 + n2)">
+
+A `set` keeps values unique and sorted, so insert both arrays and read it back.
+
+```cpp
+vector<int> findUnion(vector<int>& a, vector<int>& b) {
+    set<int> st;                       // unique + sorted for free
+    for (int x : a) st.insert(x);
+    for (int x : b) st.insert(x);
+    return vector<int>(st.begin(), st.end());
+}
+```
+
+**Why the log:** each insert into a balanced tree costs O(log size). It throws away the fact that both inputs are already sorted.
+
+</Approach>
+
+<Approach name="Two-pointer merge" level="optimal" time="O(n1 + n2)" space="O(1) extra">
+
+Pointer `i` on `a`, `j` on `b`. Each step takes the smaller front (from `a` if one side is used up or on a tie), advances that pointer, and appends it unless it equals the last value already in `res`.
+
+```cpp
+vector<int> findUnion(vector<int>& a, vector<int>& b) {
+    vector<int> res;
+    int i = 0, j = 0, n1 = a.size(), n2 = b.size();
+    while (i < n1 || j < n2) {
+        int x;
+        if (j == n2 || (i < n1 && a[i] <= b[j])) x = a[i++];   // take the smaller front
+        else x = b[j++];
+        if (res.empty() || res.back() != x)                     // skip repeats
+            res.push_back(x);
+    }
+    return res;
+}
+```
+
+**Why O(n1 + n2):** every step advances exactly one pointer, and there are n1 + n2 elements in total. Extra space is O(1) besides the answer.
+
+On a tie (`a[i] == b[j]`) we take from `a` only; the equal `b[j]` comes up next step and is skipped by the `res.back()` check.
+
+</Approach>
+
+## Dry run
+
+`a = [1, 1, 2, 3]`, `b = [2, 2, 4]`
+
+| i | j | a[i] | b[j] | take | res.back() | push? | res |
+|---|---|---|---|---|---|---|---|
+| 0 | 0 | 1 | 2 | a: 1 | none | yes | `[1]` |
+| 1 | 0 | 1 | 2 | a: 1 | 1 | no | `[1]` |
+| 2 | 0 | 2 | 2 | a: 2 (tie) | 1 | yes | `[1,2]` |
+| 3 | 0 | 3 | 2 | b: 2 | 2 | no | `[1,2]` |
+| 3 | 1 | 3 | 2 | b: 2 | 2 | no | `[1,2]` |
+| 3 | 2 | 3 | 4 | a: 3 | 2 | yes | `[1,2,3]` |
+| 4 | 2 | done | 4 | b: 4 | 3 | yes | `[1,2,3,4]` |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Set | O((n1+n2) log(n1+n2)) | O(n1+n2) |
+| **Two-pointer merge** | **O(n1+n2)** | **O(1) extra** |
+
+## Edge cases & mistakes
+
+- **One array empty:** the loop takes everything from the other side, still de-duplicating.
+- **Duplicates inside one array** (`[1, 1, 2]`): the `res.back()` check handles them; checking only `a[i] == b[j]` would not.
+- **Leftover tails:** if you write the classic three loops (main merge + two tails), each tail loop also needs the duplicate check. My note's version does this correctly with `a[i] != a[i - 1]`, but the single-loop form above is shorter and harder to get wrong.
+- **Intersection vs union:** for the intersection, push only when `a[i] == b[j]` and advance both.
+
+## Related
+
+- [Merge Sorted Array](https://leetcode.com/problems/merge-sorted-array/): the same merge, keeping duplicates, in place from the back
+- [Intersection of Two Arrays](https://leetcode.com/problems/intersection-of-two-arrays/): common values, once
+- [Remove Duplicates from Sorted Array](/arrays/basics/remove-duplicates-from-sorted-array/): the "compare with last kept" check on one array

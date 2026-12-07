@@ -1,0 +1,134 @@
+---
+title: Remove Element
+description: Remove every copy of a value from an array in place and return the count that remains. A temp array, the read/write two pointers, and the swap-with-end variant.
+lc: 27
+link: https://leetcode.com/problems/remove-element/
+difficulty: easy
+pattern: Two pointers (read / write)
+tags: [array, two-pointers]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 8
+source: [neetcode 250/arrays/Remove element.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Given `nums` and a value `val`, remove all occurrences of `val` **in place**. Return `k`, the number of elements not equal to `val`; the first `k` cells must hold exactly those elements (in any order). Cells after `k − 1` don't matter.
+
+- `0 ≤ n ≤ 100`, `0 ≤ nums[i] ≤ 50`, `0 ≤ val ≤ 100`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `nums = [3,2,2,3], val = 3` | `2`, nums = `[2,2,_,_]` | two values are not 3 |
+| `nums = [0,1,2,2,3,0,4,2], val = 2` | `5`, nums = `[0,1,3,0,4,_,_,_]` | five values are not 2 (any order is accepted) |
+| `nums = [], val = 1` | `0` | nothing to keep |
+
+## Intuition
+
+Picture sorting mail: you pick up each letter (`i`), throw away the junk (`val`), and stack the good ones neatly on your desk (`j` = top of the good pile). The good pile grows in the same order the letters came in.
+
+> **`i` only reads, `j` only writes. Copy `nums[i]` to `nums[j]` when it's a keeper.**
+
+This is the same pattern as [Remove Duplicates from Sorted Array](/arrays/basics/remove-duplicates-from-sorted-array/), with a simpler keep rule.
+
+## Approaches
+
+<Approach name="Copy keepers to a temp array" level="brute" time="O(n)" space="O(n)">
+
+```cpp
+int removeElement(vector<int>& nums, int val) {
+    vector<int> keep;
+    for (int x : nums)
+        if (x != val) keep.push_back(x);
+    for (int i = 0; i < keep.size(); i++) nums[i] = keep[i];
+    return keep.size();
+}
+```
+
+**Why O(n) space:** the `keep` array. Correct, but not in place.
+
+</Approach>
+
+<Approach name="Read / write pointers" level="optimal" time="O(n)" space="O(1)">
+
+From my notes. `j` is the next free slot for a keeper.
+
+```cpp
+int removeElement(vector<int>& nums, int val) {
+    int j = 0;                       // next slot for a kept value
+    for (int i = 0; i < nums.size(); i++) {
+        if (nums[i] != val) {
+            nums[j] = nums[i];
+            j++;
+        }
+    }
+    return j;
+}
+```
+
+**Why O(n):** one pass, one comparison and at most one write per element. `j ≤ i` always, so we never overwrite something we haven't read.
+
+</Approach>
+
+<Approach name="Swap with the end (few removals)" time="O(n)" space="O(1)">
+
+Since order doesn't matter, when `nums[i] == val` overwrite it with the **last** live element and shrink the live length. Don't move `i`: the value just pulled in still needs a check.
+
+```cpp
+int removeElement(vector<int>& nums, int val) {
+    int i = 0, n = nums.size();      // [0, n) is the part still in play
+    while (i < n) {
+        if (nums[i] == val) {
+            nums[i] = nums[n - 1];   // pull the last value in, check it next round
+            n--;
+        } else {
+            i++;
+        }
+    }
+    return n;
+}
+```
+
+**When it helps:** if `val` is rare, this writes only once per removed element, while the read/write version writes once per kept element. Still O(n) time.
+
+</Approach>
+
+## Dry run
+
+`nums = [3, 2, 2, 3]`, `val = 3` (read/write version)
+
+| i | nums[i] | keep? | write | j after | array |
+|---|---|---|---|---|---|
+| 0 | 3 | no | | 0 | `[3,2,2,3]` |
+| 1 | 2 | yes | nums[0] = 2 | 1 | `[2,2,2,3]` |
+| 2 | 2 | yes | nums[1] = 2 | 2 | `[2,2,2,3]` |
+| 3 | 3 | no | | 2 | `[2,2,2,3]` |
+
+Return `2`; the first two cells are `[2, 2]`.
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Temp array | O(n) | O(n) | Explaining the idea |
+| **Read / write** | **O(n)** | **O(1)** | Default; keeps order |
+| Swap with end | O(n) | O(1) | `val` is rare and order doesn't matter |
+
+## Edge cases & mistakes
+
+- **Empty array:** both loops do nothing, return 0.
+- **Every element equals `val`:** `j` stays 0.
+- **In the swap version, incrementing `i` after a swap:** the pulled-in value is never checked (`[3, 3]`, val 3 would return 1).
+- **Using `erase` inside the loop:** each erase shifts the tail, making it O(n²), and it's easy to skip elements while the vector shrinks.
+
+## Related
+
+- [Remove Duplicates from Sorted Array](/arrays/basics/remove-duplicates-from-sorted-array/): same skeleton
+- [Move Zeroes](/arrays/basics/move-zeroes/): remove zeros but keep them at the end
+- [Remove Duplicates from Sorted Array II](https://leetcode.com/problems/remove-duplicates-from-sorted-array-ii/): keep at most two of each
