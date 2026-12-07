@@ -20,7 +20,7 @@ export default defineConfig({
 			description: 'DSA notes, problem by problem. Plain-language explanations, every approach in C++, dry runs and step-through visualizations.',
 			logo: { src: './src/assets/logo.svg', replacesTitle: false },
 			favicon: '/favicon.svg',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/Arnav717' }],
+			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/Arnav717/dsa' }],
 			customCss: [
 				'@fontsource-variable/geist',
 				'@fontsource-variable/geist-mono',
