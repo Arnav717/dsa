@@ -1,0 +1,121 @@
+---
+title: Best Time to Buy and Sell Stock
+description: Pick one day to buy and a later day to sell for the biggest profit. Every pair of days, then one pass that remembers the cheapest price so far.
+lc: 121
+link: https://leetcode.com/problems/best-time-to-buy-and-sell-stock/
+difficulty: easy
+pattern: Running minimum (one pass)
+tags: [array, greedy, dynamic-programming]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 17
+source: [arrays/easy/Best Time to Buy and Sell Stock.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+`prices[i]` is a stock's price on day `i`. You may make **one** trade: buy on one day and sell on a **later** day. Return the largest profit you can make, or `0` if no trade makes money.
+
+- `1 ≤ n ≤ 10⁵`, `0 ≤ prices[i] ≤ 10⁴`.
+- Selling before buying is not allowed, so "largest minus smallest" is wrong when the smallest comes later.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[7, 1, 5, 3, 6, 4]` | `5` | buy at 1 (day 1), sell at 6 (day 4) |
+| `[7, 6, 4, 3, 1]` | `0` | prices only fall; do not trade |
+| `[2, 4, 1]` | `2` | buy at 2, sell at 4. The 1 comes too late to buy and sell after |
+
+## Intuition
+
+Imagine you could travel back in time, but only to buy. Standing on any day, the best trade that **sells today** buys at the cheapest price seen so far. So walk through the days once, remember the cheapest price you have passed, and on each day ask: "if I sold today, how much would I make?"
+
+> **best = max over days `i` of (`prices[i]` − min of `prices[0..i]`).** The minimum is a running variable, so one pass is enough.
+
+## Approaches
+
+<Approach name="Try every buy/sell pair" level="brute" time="O(n²)" space="O(1)">
+
+For each buy day `i`, try every later sell day `j` and keep the best difference.
+
+```cpp
+int maxProfit(vector<int>& prices) {
+    int n = prices.size(), best = 0;
+    for (int i = 0; i < n; i++)              // buy day
+        for (int j = i + 1; j < n; j++)      // sell day, always later
+            best = max(best, prices[j] - prices[i]);
+    return best;
+}
+```
+
+**Why O(n²):** about n²/2 pairs. With n = 10⁵ that is 5 × 10⁹ checks: too slow.
+
+</Approach>
+
+<Approach name="One pass, track the cheapest day" level="optimal" time="O(n)" space="O(1)">
+
+Keep `minPrice`, the lowest price up to today. Update it first, then compare `prices[i] - minPrice` with the best so far. Updating first is safe: on the day of a new minimum the profit is 0, which never beats `best`.
+
+```cpp
+int maxProfit(vector<int>& prices) {
+    int minPrice = INT_MAX, best = 0;
+    for (int i = 0; i < prices.size(); i++) {
+        minPrice = min(minPrice, prices[i]);           // cheapest day so far
+        best = max(best, prices[i] - minPrice);        // sell today?
+    }
+    return best;
+}
+```
+
+**Why O(n):** one loop with two O(1) updates. Only two variables.
+
+This is also the simplest DP: `minPrice` is the best "buy state" so far and `best` is the best "sold state" so far.
+
+</Approach>
+
+## Visualize it
+
+Bars are prices. Orange = the cheapest day so far, blue = today, green = today gives a new best profit, faded = days already passed.
+
+<Stepper client:visible trace="best-time-to-buy-and-sell-stock" />
+
+## Dry run
+
+`prices = [7, 1, 5, 3, 6, 4]`
+
+| i | prices[i] | minPrice | prices[i] − minPrice | best |
+|---|---|---|---|---|
+| 0 | 7 | 7 | 0 | 0 |
+| 1 | 1 | 1 | 0 | 0 |
+| 2 | 5 | 1 | 4 | 4 |
+| 3 | 3 | 1 | 2 | 4 |
+| 4 | 6 | 1 | 5 | **5** |
+| 5 | 4 | 1 | 3 | 5 |
+
+Answer: `5`.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every pair | O(n²) | O(1) |
+| **Running minimum** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Falling prices:** `best` starts at 0 and never goes negative, so the answer is 0 (no trade).
+- **Global max minus global min:** wrong when the minimum comes after the maximum, as in `[2, 4, 1]` (that would give 3, the real answer is 2).
+- **One day:** no later day to sell, answer 0. The loop handles it.
+- **Order of the two updates:** updating `best` first and `minPrice` second also works. Either way you never "sell before you buy", because `minPrice` only ever includes today or earlier.
+
+## Related
+
+- [Best Time to Buy and Sell Stock II](/arrays/basics/best-time-to-buy-and-sell-stock-ii/): as many trades as you like
+- [Best Time to Buy and Sell Stock III](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/): at most two trades (DP)
+- [Maximum Subarray](https://leetcode.com/problems/maximum-subarray/): the same answer on the array of daily price changes (Kadane)
+- [Leaders in an Array](/arrays/basics/leaders-in-an-array/): a running maximum from the right instead of a running minimum from the left
