@@ -1,0 +1,169 @@
+---
+title: Number of Substrings Containing All Three Characters
+description: Count substrings of an a/b/c string that contain at least one of each letter. Brute force with an early stop, a shrinking window that counts valid starts, and the one-pass last-seen-index trick.
+lc: 1358
+link: https://leetcode.com/problems/number-of-substrings-containing-all-three-characters/
+difficulty: medium
+pattern: Sliding window, count substrings ending at each index
+tags: [string, sliding-window, hash-map]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 3
+source: [sliding-window and 2-pointer/Medium/Number of substrings containing all three characters.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import f1 from '../../../../assets/notes/number-of-substrings-containing-all-three-characters-1.png';
+import f2 from '../../../../assets/notes/number-of-substrings-containing-all-three-characters-2.png';
+import f3 from '../../../../assets/notes/number-of-substrings-containing-all-three-characters-3.png';
+import f4 from '../../../../assets/notes/number-of-substrings-containing-all-three-characters-4.png';
+
+## Problem
+
+Given a string `s` made only of the letters `a`, `b` and `c`, return how many substrings contain **at least one** `a`, **at least one** `b` and **at least one** `c`.
+
+- `3 ≤ n ≤ 5 × 10⁴`.
+- The answer can be about n²/2 ≈ 1.25 × 10⁹, which still fits in `int` (limit ≈ 2.1 × 10⁹).
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `"abcabc"` | `10` | every substring of length ≥ 3 here has all three: 4 + 3 + 2 + 1 |
+| `"aaacb"` | `3` | `"aaacb"`, `"aacb"`, `"acb"` |
+| `"abc"` | `1` | only the whole string |
+| `"bbacba"` | `9` | 2 ending at index 3, 3 ending at 4, 4 ending at 5 |
+
+## Intuition
+
+"At least one of each" grows easily: if `s[i..j]` already has an `a`, a `b` and a `c`, then **any longer** substring containing it also has them.
+
+So fix where the substring **ends**, at index `i`, and ask: how far right can the start go and still keep all three letters? The window must still include the most recent `a`, the most recent `b` and the most recent `c`. The tightest of those three is the one seen **longest ago**.
+
+> If `m = min(last[a], last[b], last[c])`, then every start `0, 1, …, m` works, so `m + 1` substrings end at `i`.
+
+Think of three friends who last called you on days 2, 4 and 3. To have heard from all three, your "since" date must be on or before day 2. Any earlier date also works.
+
+## Approaches
+
+<Approach name="Every start, stop at the first valid end" level="brute" time="O(n²)" space="O(1)">
+
+For each start `i`, extend `j` and mark which letters appeared. At the first `j` where all three are present, every end from `j` to `n − 1` is also valid, so add `n − j` and stop.
+
+```cpp
+int brute(string s) {
+    int n = s.size(), cnt = 0;
+    for (int i = 0; i < n; i++) {
+        int seen[3] = {0, 0, 0};
+        for (int j = i; j < n; j++) {
+            seen[s[j] - 'a'] = 1;                  // 'a', not 'A'
+            if (seen[0] + seen[1] + seen[2] == 3) {
+                cnt += n - j;                      // s[i..j], s[i..j+1], ..., s[i..n-1]
+                break;
+            }
+        }
+    }
+    return cnt;
+}
+```
+
+**Why O(n²):** still up to n starts × n extensions in the worst case (`"aaaa…abc"`), but the early stop makes it much faster on typical strings.
+
+</Approach>
+
+<Approach name="Shrinking window, count valid starts" level="better" time="O(n)" space="O(1)">
+
+Move `r` right, adding `s[r]`. While `s[l..r]` still has all three letters, drop `s[l]` and move `l`. After the loop, `s[l..r]` is missing a letter, but every start **before** `l` was valid. That is `l` valid starts (0 to `l − 1`) for this `r`.
+
+```cpp
+int better(string s) {
+    int freq[3] = {0, 0, 0};
+    int l = 0, cnt = 0;
+    for (int r = 0; r < s.size(); r++) {
+        freq[s[r] - 'a']++;
+        while (freq[0] > 0 && freq[1] > 0 && freq[2] > 0) {   // s[l..r] valid
+            freq[s[l] - 'a']--;
+            l++;
+        }
+        cnt += l;    // starts 0 .. l-1 all give a valid substring ending at r
+    }
+    return cnt;
+}
+```
+
+**Why O(n):** `r` and `l` each move at most n times overall. About 2n steps.
+
+</Approach>
+
+<Approach name="Last-seen index of each letter" level="optimal" time="O(n)" space="O(1)">
+
+Keep `last[0..2]`, the latest index of `a`, `b`, `c` (or `-1` if not seen yet). At each `i`, update the current letter and add `min(last) + 1`.
+
+```cpp
+int numberOfSubstrings(string s) {
+    int last[3] = {-1, -1, -1};          // latest index of 'a', 'b', 'c'
+    int cnt = 0;
+    for (int i = 0; i < s.size(); i++) {
+        last[s[i] - 'a'] = i;
+        int m = min(last[0], min(last[1], last[2]));
+        cnt += m + 1;                    // m == -1 adds 0 (some letter missing)
+    }
+    return cnt;
+}
+```
+
+My note checked that all three `last` values are not `-1` before adding. That check is not needed: if a letter is still missing, the minimum is `-1` and `m + 1` adds 0.
+
+**Why O(n):** one pass, three comparisons per character. No inner loop at all.
+
+</Approach>
+
+## Dry run
+
+`s = "bbacba"` (indices 0 to 5), with the optimal approach.
+
+| i | s[i] | last a, b, c | m = min | adds m + 1 | cnt |
+|---|---|---|---|---|---|
+| 0 | b | −1, 0, −1 | −1 | 0 | 0 |
+| 1 | b | −1, 1, −1 | −1 | 0 | 0 |
+| 2 | a | 2, 1, −1 | −1 | 0 | 0 |
+| 3 | c | 2, 1, 3 | 1 | 2 | 2 |
+| 4 | b | 2, 4, 3 | 2 | 3 | 5 |
+| 5 | a | 5, 4, 3 | 3 | 4 | **9** |
+
+At `i = 5`, the oldest of the three latest letters is the `c` at index 3. Starts 0, 1, 2, 3 all keep that `c` (and the `b` at 4, the `a` at 5): `bbacba`, `bacba`, `acba`, `cba`.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every start + early stop | O(n²) | O(1) |
+| Shrinking window | O(n) (≤ 2n steps) | O(1) |
+| **Last-seen index** | **O(n)** (n steps) | **O(1)** |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+The brute force wrote `hash[s[j] - 'A']`. The string is lowercase, so `'a' - 'A'` = 32 and the index goes far past the 3-slot array. It must be `s[j] - 'a'`.
+:::
+
+- **A letter never appears** (`"aaa"`): the answer is 0. The `-1` start values handle it with no special case.
+- **Counting only the window, not every start:** each end `i` contributes `m + 1` substrings (starts `0..m`), not 1.
+- **Window version, `cnt += l` goes after the `while`:** at that point `l` equals the number of valid starts. Adding `r − l + 1` there would count the *invalid* ones.
+- **Brute force without the early stop** still works (count every `j` once all three are seen), but runs the full O(n²) every time.
+
+## Related
+
+- [Minimum Window Substring](/two-pointers/variable-window/minimum-window-substring/): "contains all required letters", but find the shortest
+- [Binary Subarrays With Sum](/two-pointers/exactly-k/binary-subarrays-with-sum/): another way of counting subarrays per right end
+- [Count Number of Nice Subarrays](/two-pointers/exactly-k/count-number-of-nice-subarrays/): exactly k odd numbers
+- [Longest Substring Without Repeating Characters](/two-pointers/variable-window/longest-substring-without-repeating-characters/): the same last-seen-index idea
+
+<NoteFigs figs={[
+  { src: f1, caption: 'S = "bbacba": brackets marking substrings that end at the same letter. Every index is the end of some group of substrings.' },
+  { src: f2, caption: 'lastSeen starts at −1 for a, b, c. At index 3 (the c) it reads a = 2, b = 1, c = 3.' },
+  { src: f3, caption: 'At index 4 (the b): b moves to 4. Running total so far: +2 (index 3) +3 (index 4).' },
+  { src: f4, caption: 'At index 5 (the a): a = 5, b = 4, c = 3. The c at index 3 is the minimum, so 4 substrings end here.' },
+]} />

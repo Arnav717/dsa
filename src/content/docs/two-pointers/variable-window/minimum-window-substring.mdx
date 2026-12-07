@@ -1,0 +1,163 @@
+---
+title: Minimum Window Substring
+description: Shortest substring of s that contains every character of t, duplicates included. Brute force over every start, then the expand-until-valid, shrink-while-valid window with a "formed" counter.
+lc: 76
+link: https://leetcode.com/problems/minimum-window-substring/
+difficulty: hard
+pattern: Variable sliding window (shortest valid)
+tags: [string, sliding-window, hash-map]
+time: O(|s| + |t|)
+space: O(128)
+sidebar:
+  order: 7
+source: [sliding-window and 2-pointer/pratyush/Minimum Window Substring.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+Given two strings `s` and `t`, return the **shortest substring** of `s` that contains every character of `t`, **counting duplicates** (if `t = "AAB"`, the window needs two `A`s and one `B`). If no such substring exists, return `""`.
+
+- `1 ≤ |s|, |t| ≤ 10⁵`; upper- and lowercase English letters. `'a'` and `'A'` are different characters.
+- The answer is guaranteed to be unique when it exists.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `s = "ADOBECODEBANC", t = "ABC"` | `"BANC"` | the shortest piece holding an `A`, a `B` and a `C` |
+| `s = "a", t = "a"` | `"a"` | the whole string |
+| `s = "a", t = "aa"` | `""` | `t` needs two `a`s, `s` has only one |
+| `s = "cabwefgewcwaefgcf", t = "cae"` | `"cwae"` | extra letters inside the window are allowed |
+
+## Intuition
+
+Picture a shopping list (`t`) and a conveyor belt of items (`s`). You stand at the belt and grab items one by one into your basket until everything on the list is in it. Then you try to put back the **oldest** items, one at a time, as long as the basket still covers the list. The smallest basket you ever hold while covering the list is the answer.
+
+Checking "does the basket cover the list?" by comparing all counts each time would cost O(128) per step. The trick from my notes is a single number:
+
+- `required` = how many **distinct** characters `t` has.
+- `formed` = how many of those distinct characters currently have **enough** copies in the window.
+
+> The window is valid exactly when `formed == required`. Expand `r` until it is valid, then shrink `l` while it stays valid, recording the length each time.
+
+`formed` changes only at the moment a count **crosses** its target: it goes up when `have[c]` reaches `need[c]`, and down when `have[d]` falls below `need[d]`.
+
+## Approaches
+
+<Approach name="Every start, extend until covered" level="brute" time="O(|s|²)" space="O(128)">
+
+For each start `i`, extend `j` and count characters. `missing` is how many characters of `t` (with duplicates) are still not covered. The first `j` where `missing` hits 0 gives the shortest valid window starting at `i`, so stop there.
+
+```cpp
+string brute(string s, string t) {
+    vector<int> need(128, 0);
+    for (char c : t) need[c]++;
+    int n = s.size(), best = INT_MAX, start = 0;
+    for (int i = 0; i < n; i++) {
+        vector<int> have(128, 0);
+        int missing = t.size();                    // chars of t still not covered
+        for (int j = i; j < n; j++) {
+            if (have[s[j]]++ < need[s[j]]) missing--;
+            if (missing == 0) {                    // shortest valid window from i
+                if (j - i + 1 < best) { best = j - i + 1; start = i; }
+                break;
+            }
+        }
+    }
+    return best == INT_MAX ? "" : s.substr(start, best);
+}
+```
+
+`have[s[j]]++ < need[s[j]]` reads the count **before** adding: if we still had fewer than needed, this copy covers one missing character. Extra copies do nothing.
+
+**Why O(|s|²):** up to `|s|` starts, each extending up to `|s|` times. (Listing every substring and checking each one from scratch would be O(|s|³).)
+
+</Approach>
+
+<Approach name="Sliding window with a formed counter" level="optimal" time="O(|s| + |t|)" space="O(128)">
+
+Count what `t` needs. Move `r` across `s`, adding each character. When `formed == required`, the window `[l, r]` is valid: record it if shorter, drop `s[l]`, move `l`, and repeat while it stays valid.
+
+```cpp
+string minWindow(string s, string t) {
+    vector<int> need(128, 0), have(128, 0);
+    for (char c : t) need[c]++;
+    int required = 0;                              // distinct chars in t
+    for (int c = 0; c < 128; c++) if (need[c] > 0) required++;
+    int formed = 0, l = 0, best = INT_MAX, start = 0;
+    for (int r = 0; r < s.size(); r++) {
+        char c = s[r];
+        have[c]++;
+        if (need[c] > 0 && have[c] == need[c]) formed++;     // c just satisfied
+        while (formed == required) {                         // valid: shrink
+            if (r - l + 1 < best) { best = r - l + 1; start = l; }
+            char d = s[l];
+            have[d]--;
+            if (need[d] > 0 && have[d] < need[d]) formed--;  // d not satisfied now
+            l++;
+        }
+    }
+    return best == INT_MAX ? "" : s.substr(start, best);
+}
+```
+
+**Why `==` when adding:** `formed` must go up once per character, at the moment its count first reaches the target. With `>=`, a third `A` when only two are needed would count `A` again.
+
+**Why `<` when removing:** the window only breaks when a count falls **below** what is needed. Dropping a spare copy (`have` goes from 3 to 2 with `need = 2`) keeps it valid.
+
+**Why O(|s| + |t|):** counting `t` is O(|t|). After that, `r` moves `|s|` times and `l` moves at most `|s|` times in total, never backwards. Each move is O(1), so at most 2·|s| steps.
+
+</Approach>
+
+## Visualize it
+
+Purple = window, blue = character just added, green = a valid window being recorded, red = a dropped character that broke the window, grey = a dropped character the window could spare.
+
+<Stepper client:visible trace="minimum-window-substring" />
+
+## Dry run
+
+`s = "ADOBECODEBANC", t = "ABC"`, so `need = A:1, B:1, C:1`, `required = 3`.
+
+| r | s[r] | formed after adding | valid windows seen while shrinking | l after | best |
+|---|---|---|---|---|---|
+| 0 | A | 1 | none | 0 | ∞ |
+| 1 | D | 1 | none | 0 | ∞ |
+| 2 | O | 1 | none | 0 | ∞ |
+| 3 | B | 2 | none | 0 | ∞ |
+| 4 | E | 2 | none | 0 | ∞ |
+| 5 | C | 3 | `ADOBEC` (6), then drop A: formed 2 | 1 | 6 `ADOBEC` |
+| 6–9 | O D E B | 2 | none (still no A) | 1 | 6 |
+| 10 | A | 3 | `DOBECODEBA` (10) … `CODEBA` (6), drop C: formed 2 | 6 | 6 |
+| 11 | N | 2 | none | 6 | 6 |
+| 12 | C | 3 | `ODEBANC` (7), `DEBANC`, `EBANC`, `BANC` (**4**), drop B: formed 2 | 10 | **4** `BANC` |
+
+At `r = 9` the window holds two `B`s, so dropping the first `B` at `r = 10` keeps `formed` at 3. That is the `<` check doing its job.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every start | O(\|s\|²) | O(128) |
+| **Window + formed counter** | **O(\|s\| + \|t\|)** | **O(128)** |
+
+Space is O(128) = O(1): one slot per ASCII character, whatever the input size.
+
+## Edge cases & mistakes
+
+- **Duplicates in `t`:** `t = "aa"` needs two `a`s. A set of characters is not enough; use counts.
+- **`t` longer than `s`:** no window can be valid; `best` stays `INT_MAX` and the answer is `""`.
+- **Case matters:** `'a'` and `'A'` are different. A 26-slot array indexed by `c - 'a'` breaks on uppercase; 128 slots cover both.
+- **Record before you shrink.** Update `best` at the top of the `while`, while `[l, r]` is still valid. After `l++` the window may already be broken.
+- **Store `start` and `best`, not the substring.** Calling `substr` every time you find a shorter window copies characters on each update; take the substring once at the end.
+- **`>=` instead of `==` when adding** counts the same character more than once, so `formed` can reach `required` before every character is covered.
+
+## Related
+
+- [Minimum Size Subarray Sum](/two-pointers/variable-window/minimum-size-subarray-sum/): same "shortest valid window" loop, with a sum instead of letter counts
+- [Permutation in String](/two-pointers/fixed-window/permutation-in-string/): the window must match `t` exactly, so its size is fixed
+- [Number of Substrings Containing All Three Characters](/two-pointers/exactly-k/number-of-substrings-containing-all-three-characters/): "contains all of a set", but counted instead of minimised
+- [Find All Anagrams in a String](https://leetcode.com/problems/find-all-anagrams-in-a-string/): fixed window with matching counts

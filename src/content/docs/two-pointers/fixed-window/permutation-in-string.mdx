@@ -1,0 +1,160 @@
+---
+title: Permutation in String
+description: Does s2 contain some rearrangement of s1 as a substring? Sort every window, compare two frequency arrays per window, and track a count of matching letters for true O(n).
+lc: 567
+link: https://leetcode.com/problems/permutation-in-string/
+difficulty: medium
+pattern: Fixed sliding window + frequency count
+tags: [string, sliding-window, hash-map, two-pointers]
+time: O(n + m)
+space: O(26)
+sidebar:
+  order: 3
+source: [sliding-window and 2-pointer/Medium/Permutation in String.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Given two lowercase strings `s1` and `s2`, return `true` if some **permutation** (rearrangement) of `s1` appears in `s2` as a contiguous substring, else `false`.
+
+- `1 ≤ s1.length, s2.length ≤ 10⁴`, only `'a'`–`'z'`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `s1 = "ab", s2 = "eidbaooo"` | `true` | `"ba"` at index 3 |
+| `s1 = "ab", s2 = "eidboaoo"` | `false` | `b` and `a` are never next to each other |
+| `s1 = "adc", s2 = "dcda"` | `true` | `"cda"` is a rearrangement of `"adc"` |
+| `s1 = "abc", s2 = "ab"` | `false` | `s1` is longer than `s2` |
+
+## Intuition
+
+Think of `s1` as a bag of Scrabble tiles. A permutation is the same bag, tiles in any order. Two strings are permutations of each other **exactly when they have the same letter counts**.
+
+Any match in `s2` must be exactly `s1.length()` letters long. So slide a frame of that fixed width over `s2` and ask: *does the frame hold the same bag of tiles?* When the frame moves one step, one tile comes in on the right and one goes out on the left, so the counts can be updated in O(1) instead of recounting.
+
+> **window of size n in s2 is a permutation of s1 ⟺ count of every letter matches**
+
+## Approaches
+
+<Approach name="Sort every window" level="brute" time="O(m · n log n)" space="O(n)">
+
+Sort `s1`. For every window of length `n` in `s2`, sort a copy and compare. (Generating all n! permutations of `s1` and searching for each is far worse.)
+
+```cpp
+bool brute(string s1, string s2) {
+    int n = s1.size(), m = s2.size();
+    sort(s1.begin(), s1.end());
+    for (int i = 0; i + n <= m; i++) {
+        string w = s2.substr(i, n);
+        sort(w.begin(), w.end());              // same letters  <=>  same sorted string
+        if (w == s1) return true;
+    }
+    return false;
+}
+```
+
+**Why this cost:** up to `m` windows, each copied and sorted in O(n log n).
+
+</Approach>
+
+<Approach name="Two frequency arrays, compare each window" level="better" time="O(26 · m)" space="O(26)">
+
+This is the solution in my notes. Count `s1` into `freq1`, the first window of `s2` into `freq2`. Then slide: `freq2[incoming]++`, `freq2[outgoing]--`, and compare the two arrays.
+
+```cpp
+bool better(string s1, string s2) {
+    int n = s1.size(), m = s2.size();
+    if (n > m) return false;
+    vector<int> freq1(26, 0), freq2(26, 0);
+    for (int i = 0; i < n; i++) {
+        freq1[s1[i] - 'a']++;
+        freq2[s2[i] - 'a']++;                  // first window of s2
+    }
+    if (freq1 == freq2) return true;
+    for (int i = n; i < m; i++) {
+        freq2[s2[i] - 'a']++;                  // incoming char
+        freq2[s2[i - n] - 'a']--;              // outgoing char
+        if (freq1 == freq2) return true;       // 26 comparisons
+    }
+    return false;
+}
+```
+
+**Why O(26 · m):** each slide is O(1) to update but `freq1 == freq2` compares 26 entries. With a fixed alphabet this is already linear and passes easily.
+
+</Approach>
+
+<Approach name="Count of matching letters" level="optimal" time="O(n + m)" space="O(26)">
+
+Keep `matches` = how many of the 26 letters currently have **equal** counts in both arrays. The window is a permutation when `matches == 26`. When one count changes, only that letter's equality can flip, so `matches` is updated in O(1):
+
+- before changing `f2[c]`: if it was equal, `matches--` (it is about to change);
+- after changing: if it is equal now, `matches++`.
+
+```cpp
+bool checkInclusion(string s1, string s2) {
+    int n = s1.size(), m = s2.size();
+    if (n > m) return false;
+    vector<int> f1(26, 0), f2(26, 0);
+    for (int i = 0; i < n; i++) { f1[s1[i] - 'a']++; f2[s2[i] - 'a']++; }
+    int matches = 0;                           // letters whose counts agree
+    for (int c = 0; c < 26; c++) matches += (f1[c] == f2[c]);
+    for (int i = n; i < m; i++) {
+        if (matches == 26) return true;
+        int in = s2[i] - 'a', out = s2[i - n] - 'a';
+        // add the incoming letter
+        if (f2[in] == f1[in]) matches--;       // was equal, about to differ
+        f2[in]++;
+        if (f2[in] == f1[in]) matches++;       // became equal
+        // remove the outgoing letter
+        if (f2[out] == f1[out]) matches--;
+        f2[out]--;
+        if (f2[out] == f1[out]) matches++;
+    }
+    return matches == 26;
+}
+```
+
+**Why O(n + m):** O(n) to count, one O(1) update per slide. The 26 only appears once, at setup.
+
+</Approach>
+
+## Dry run
+
+`s1 = "ab", s2 = "eidbaooo"`, window size 2. `f1`: a = 1, b = 1. Letters other than a, b, e, i, d start equal (both 0).
+
+| i (incoming) | in | out | window | matches | equal? |
+|---|---|---|---|---|---|
+| first | | | `"ei"` | 22 (a, b, e, i differ) | no |
+| 2 | d | e | `"id"` | 22 (a, b, i, d differ) | no |
+| 3 | b | i | `"db"` | 24 (a, d differ) | no |
+| 4 | a | d | `"ba"` | **26** | **yes → true** |
+
+The check `matches == 26` happens at the top of the next iteration (or after the loop), so the function returns `true` there.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Sort every window | O(m · n log n) | O(n) |
+| Compare 26 counts per window | O(26 · m) | O(26) |
+| **Matching-letter counter** | **O(n + m)** | **O(26)** |
+
+## Edge cases & mistakes
+
+- **`s1` longer than `s2`:** return `false` first; otherwise the first-window loop reads past the end of `s2`.
+- **Checking the first window:** the loop only checks after a slide, so the first window needs its own check (`if (freq1 == freq2)` in the better version; in the optimal one the check sits at the top of the loop plus the final `return matches == 26`).
+- **Outgoing index:** when `s2[i]` enters, the letter leaving is `s2[i − n]`.
+- **Updating `matches` in the wrong order:** you must test equality *before* and *after* changing the count. Doing only the "after" test double counts.
+- **Substring, not subsequence:** the letters must be next to each other, which is why the window has a fixed size.
+
+## Related
+
+- [Find All Anagrams in a String](https://leetcode.com/problems/find-all-anagrams-in-a-string/): same window, collect every start index instead of returning early
+- [Valid Anagram](https://leetcode.com/problems/valid-anagram/): the "same counts" test on two whole strings
+- [Minimum Window Substring](/two-pointers/variable-window/minimum-window-substring/): window must *contain* `t`, with extra letters allowed, so its size varies
+- [Maximum Sum Subarray of Size K](/two-pointers/fixed-window/maximum-sum-subarray-of-size-k/): the fixed-window skeleton with a sum instead of counts

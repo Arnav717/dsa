@@ -1,0 +1,149 @@
+---
+title: Maximum Sum Subarray of Size K
+description: Largest sum of any k consecutive elements. Brute force, prefix sums, and the fixed sliding window that adds one element and drops one.
+link: https://www.geeksforgeeks.org/problems/max-sum-subarray-of-size-k5313/1
+difficulty: easy
+pattern: Fixed sliding window
+tags: [array, sliding-window, prefix-sum]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 1
+source: [sliding-window and 2-pointer/pratyush/Maximum Sum Subarray of Size K.md, pratyush/patterns/sliding window.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+Given an integer array `arr` and a number `k`, return the largest sum you can get from **k consecutive elements** (a subarray of length exactly `k`).
+
+- `1 ≤ k ≤ n`. Every window has the same size, so this is the simplest *fixed window* problem.
+- Values can be large: if `n × max(arr)` can pass about 2 × 10⁹, keep the sum in `long long`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `arr = [100,200,300,400], k = 2` | `700` | `300 + 400` |
+| `arr = [1,4,2,10,23,3,1,0,20], k = 4` | `39` | `4 + 2 + 10 + 23` |
+| `arr = [100,200,300,400], k = 1` | `400` | the single largest element |
+| `arr = [2,1,5,1,3,2], k = 3` | `9` | `5 + 1 + 3` |
+
+## Intuition
+
+Picture a picture frame `k` cells wide lying on the array. To see the next group, you slide the frame one cell right. Only two cells change: one new cell appears on the right, one old cell disappears on the left. Everything in the middle is the same.
+
+So there is no need to re-add the whole window each time:
+
+> **new sum = old sum + entering element − leaving element**
+
+My pattern notes give the checklist this follows: the words *subarray* + *max* + a given size `k` mean a **fixed** sliding window. The information to carry is the window sum; the new window's information comes from one add and one subtract.
+
+## Approaches
+
+<Approach name="Sum every window from scratch" level="brute" time="O(n · k)" space="O(1)">
+
+Try every start `i` and add `arr[i .. i+k-1]` with an inner loop.
+
+```cpp
+int brute(vector<int>& arr, int k) {
+    int n = arr.size(), best = INT_MIN;
+    for (int i = 0; i + k <= n; i++) {       // every window start
+        int sum = 0;
+        for (int j = i; j < i + k; j++) sum += arr[j];
+        best = max(best, sum);
+    }
+    return best;
+}
+```
+
+**Why O(n · k):** there are `n − k + 1` windows and each one costs `k` additions. With `k = n/2` that is about n²/4.
+
+</Approach>
+
+<Approach name="Prefix sums" level="better" time="O(n)" space="O(n)">
+
+Store `pre[i]` = sum of the first `i` elements. Then any window sum is one subtraction: `sum(i .. i+k-1) = pre[i+k] − pre[i]`.
+
+```cpp
+int better(vector<int>& arr, int k) {
+    int n = arr.size();
+    vector<long long> pre(n + 1, 0);           // pre[i] = sum of first i elements
+    for (int i = 0; i < n; i++) pre[i + 1] = pre[i] + arr[i];
+    long long best = LLONG_MIN;
+    for (int i = 0; i + k <= n; i++)
+        best = max(best, pre[i + k] - pre[i]); // sum of arr[i .. i+k-1]
+    return best;
+}
+```
+
+**Why O(n):** one pass to build `pre`, one pass over the windows. The cost is the extra O(n) array.
+
+</Approach>
+
+<Approach name="Fixed sliding window" level="optimal" time="O(n)" space="O(1)">
+
+Add the first `k` elements once. Then move the right end one step at a time: add the element that enters, subtract the one that leaves (`arr[r − k]`), and keep the best sum.
+
+```cpp
+int maxSubarraySum(vector<int>& arr, int k) {
+    int sum = 0;
+    for (int i = 0; i < k; i++) sum += arr[i];   // first window
+    int best = sum;
+    for (int r = k; r < arr.size(); r++) {
+        sum += arr[r];        // new element enters on the right
+        sum -= arr[r - k];    // oldest element leaves on the left
+        best = max(best, sum);
+    }
+    return best;
+}
+```
+
+**Why O(n):** every element is added once and subtracted at most once. Only two variables are kept, so O(1) space.
+
+My note writes the same idea with two pointers `low` and `high` (`sum -= arr[low-1]; sum += arr[high]`). Both work; using `r − k` for the leaving index means one pointer is enough.
+
+</Approach>
+
+## Visualize it
+
+Purple = current window, blue = element entering, red = element leaving, green = best window at the end.
+
+<Stepper client:visible trace="maximum-sum-subarray-of-size-k" />
+
+## Dry run
+
+`arr = [2,1,5,1,3,2], k = 3`
+
+| r | enters | leaves | window | sum | best |
+|---|---|---|---|---|---|
+| (first) | 2, 1, 5 | | [0..2] | 8 | 8 |
+| 3 | 1 | 2 | [1..3] | 8 + 1 − 2 = 7 | 8 |
+| 4 | 3 | 1 | [2..4] | 7 + 3 − 1 = **9** | **9** |
+| 5 | 2 | 5 | [3..5] | 9 + 2 − 5 = 6 | 9 |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Sum every window | O(n · k) | O(1) |
+| Prefix sums | O(n) | O(n) |
+| **Sliding window** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **`k = n`:** only one window. The second loop does not run; the answer is the total.
+- **`k = 1`:** answer is the maximum element.
+- **Negative numbers:** start `best` from the first window's sum, not from `0`. With `[-3,-1,-2], k = 2` the answer is `-3`, and `best = 0` would wrongly return 0.
+- **Wrong leaving index:** the element leaving when `r` enters is `arr[r − k]`, not `arr[r − k + 1]` (that one stays in the new window).
+- **`k > n`:** the first loop would read past the end. The problem guarantees `k ≤ n`; guard it if you reuse the code.
+- **Overflow:** with big values, use `long long` for `sum` and `best`.
+
+## Related
+
+- [Maximum Average Subarray I](https://leetcode.com/problems/maximum-average-subarray-i/): the same window, divide by `k` at the end
+- [Maximum Points You Can Obtain from Cards](/two-pointers/fixed-window/maximum-points-you-can-obtain-from-cards/): fixed number of cards, taken from both ends
+- [Permutation in String](/two-pointers/fixed-window/permutation-in-string/): fixed window that carries letter counts instead of a sum
+- [Minimum Size Subarray Sum](/two-pointers/variable-window/minimum-size-subarray-sum/): when the size is not given, the window has to grow and shrink

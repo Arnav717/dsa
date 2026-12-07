@@ -1,0 +1,176 @@
+---
+title: Binary Subarrays With Sum
+description: Count subarrays of a 0/1 array whose sum is exactly goal. Brute force, prefix sums with a hash map, and the sliding-window trick atMost(goal) − atMost(goal − 1).
+lc: 930
+link: https://leetcode.com/problems/binary-subarrays-with-sum/
+difficulty: medium
+pattern: Sliding window, exactly k = at most k − at most (k − 1)
+tags: [array, sliding-window, prefix-sum, hash-map]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 1
+source: [sliding-window and 2-pointer/Medium/Binary subarrays with sum.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import f1 from '../../../../assets/notes/binary-subarrays-with-sum-1.png';
+
+## Problem
+
+Given an array `nums` that holds only `0`s and `1`s, and an integer `goal`, return how many **non-empty contiguous subarrays** have sum exactly `goal`.
+
+- `1 ≤ n ≤ 3 × 10⁴`, `nums[i]` is `0` or `1`, `0 ≤ goal ≤ n`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `nums = [1,0,1,0,1], goal = 2` | `4` | `[1,0,1]` (0..2), `[1,0,1,0]` (0..3), `[0,1,0,1]` (1..4), `[1,0,1]` (2..4) |
+| `nums = [0,0,0,0,0], goal = 0` | `15` | every subarray: 5 + 4 + 3 + 2 + 1 |
+| `nums = [1,1,1], goal = 4` | `0` | the whole array only sums to 3 |
+
+## Intuition
+
+A sliding window is good at **"at most"** questions. If the sum of `[l, r]` is at most `goal`, so is every shorter window inside it, so "shrink while too big" always works.
+
+"**Exactly** `goal`" is harder to handle directly. Zeros are the problem: in `[0,0,1]` with `goal = 1`, the windows `[1]`, `[0,1]` and `[0,0,1]` are **all** valid. When the window is valid, should you shrink or not? Shrinking loses some answers; not shrinking misses others.
+
+So count a different, easier thing twice and subtract. Think of people's heights: the number of people **exactly** 170 cm tall equals the number **at most** 170 minus the number **at most** 169.
+
+> **exactly(goal) = atMost(goal) − atMost(goal − 1)**
+
+Every subarray with sum exactly `goal` is counted by `atMost(goal)` and not by `atMost(goal − 1)`. Every subarray with a smaller sum is counted by both and cancels out.
+
+Inside `atMost`, the counting step is: once `[l, r]` is valid, **every** subarray that ends at `r` and starts anywhere in `l..r` is also valid (it is a piece of a valid window, and values are never negative). That is `r − l + 1` subarrays in one go.
+
+## Approaches
+
+<Approach name="Every start, extend and count" level="brute" time="O(n²)" space="O(1)">
+
+For each start `i`, extend `j` and keep a running sum. Count each time it equals `goal`. Since values are 0 or 1, the sum never goes down, so stop once it passes `goal`.
+
+```cpp
+int brute(vector<int>& nums, int goal) {
+    int n = nums.size(), cnt = 0;
+    for (int i = 0; i < n; i++) {
+        int sum = 0;
+        for (int j = i; j < n; j++) {
+            sum += nums[j];
+            if (sum == goal) cnt++;
+            if (sum > goal) break;             // only 0/1 values: sum never drops
+        }
+    }
+    return cnt;
+}
+```
+
+**Why O(n²):** n starts, up to n extensions each.
+
+</Approach>
+
+<Approach name="Prefix sums + hash map" level="better" time="O(n)" space="O(n)">
+
+Let `pre` be the sum of everything so far. A subarray ending here has sum `goal` exactly when some earlier prefix equals `pre − goal`. Keep a map from prefix sum to how many times it has appeared. This is the same idea as [Subarray Sum Equals K](https://leetcode.com/problems/subarray-sum-equals-k/), and it works even with negative numbers.
+
+```cpp
+int better(vector<int>& nums, int goal) {
+    unordered_map<int, int> seen;              // prefix sum -> how many times
+    seen[0] = 1;                               // empty prefix
+    int pre = 0, cnt = 0;
+    for (int x : nums) {
+        pre += x;
+        if (seen.count(pre - goal)) cnt += seen[pre - goal];
+        seen[pre]++;
+    }
+    return cnt;
+}
+```
+
+**Why O(n):** one pass, O(1) average per map operation. The map holds up to n + 1 prefix values, so O(n) space.
+
+</Approach>
+
+<Approach name="Sliding window: atMost(goal) − atMost(goal − 1)" level="optimal" time="O(n)" space="O(1)">
+
+`countAtMost` is a normal "longest valid window" loop that, instead of tracking the longest window, adds `r − l + 1` for every `r`. Call it twice and subtract.
+
+```cpp
+int countAtMost(vector<int>& nums, int goal) {
+    if (goal < 0) return 0;                    // no subarray has a negative sum
+    int l = 0, sum = 0, cnt = 0;
+    for (int r = 0; r < nums.size(); r++) {
+        sum += nums[r];
+        while (sum > goal) {                   // shrink until valid
+            sum -= nums[l];
+            l++;
+        }
+        cnt += r - l + 1;                      // subarrays ending at r: starts l..r
+    }
+    return cnt;
+}
+int numSubarraysWithSum(vector<int>& nums, int goal) {
+    return countAtMost(nums, goal) - countAtMost(nums, goal - 1);
+}
+```
+
+**Why the `goal < 0` guard:** for `goal = 0` the second call asks for `atMost(-1)`. Without the guard, `sum > -1` is always true, the `while` pushes `l` past `r`, and `r − l + 1` adds nonsense. No subarray can have a negative sum, so the right answer is 0.
+
+**Why O(n):** each call moves `r` n times and `l` at most n times in total. Two calls, so about 4n steps, still O(n), with O(1) extra space.
+
+</Approach>
+
+## Dry run
+
+`nums = [1,0,1,0,1]`. First `atMost(2)`:
+
+| r | nums[r] | sum after shrink | l | r − l + 1 | cnt |
+|---|---|---|---|---|---|
+| 0 | 1 | 1 | 0 | 1 | 1 |
+| 1 | 0 | 1 | 0 | 2 | 3 |
+| 2 | 1 | 2 | 0 | 3 | 6 |
+| 3 | 0 | 2 | 0 | 4 | 10 |
+| 4 | 1 | 3 → drop 1 → 2 | 1 | 4 | **14** |
+
+Then `atMost(1)`:
+
+| r | nums[r] | sum after shrink | l | r − l + 1 | cnt |
+|---|---|---|---|---|---|
+| 0 | 1 | 1 | 0 | 1 | 1 |
+| 1 | 0 | 1 | 0 | 2 | 3 |
+| 2 | 1 | 2 → drop 1 → 1 | 1 | 2 | 5 |
+| 3 | 0 | 1 | 1 | 3 | 8 |
+| 4 | 1 | 2 → drop 0, drop 1 → 1 | 3 | 2 | **10** |
+
+Answer: `14 − 10 = 4`. At `r = 3` in the first table, the 4 subarrays ending there are `[0]`, `[1,0]`, `[0,1,0]`, `[1,0,1,0]`, all with sum at most 2.
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Every start | O(n²) | O(1) | tiny inputs |
+| Prefix sums + map | O(n) | O(n) | values can be negative |
+| **atMost difference** | **O(n)** | **O(1)** | values are non-negative |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+The pseudocode looped with `while(r <= nums.size())`. That runs one step too far and reads `nums[n]`, past the end of the array. The loop must stop at `r < nums.size()`, as in the C++ version.
+:::
+
+- **`goal = 0`:** needs the `goal < 0` guard for the second call. `[0,0,0,0,0]` gives `15 − 0 = 15`.
+- **Trying "exactly" in one window:** with zeros, a valid window does not tell you whether to shrink. Use the difference of two "at most" counts.
+- **Negative numbers break the window:** dropping an element could raise the sum, so "shrink while too big" is unsafe. Use the prefix-sum map then.
+- **Adding 1 instead of `r − l + 1`:** that counts windows, not subarrays. Each `r` contributes every valid start from `l` to `r`.
+
+## Related
+
+- [Count Number of Nice Subarrays](/two-pointers/exactly-k/count-number-of-nice-subarrays/): same trick after mapping odd → 1, even → 0
+- [Subarrays with K Different Integers](https://leetcode.com/problems/subarrays-with-k-different-integers/): exactly k distinct = atMost(k) − atMost(k − 1)
+- [Subarray Sum Equals K](https://leetcode.com/problems/subarray-sum-equals-k/): any integers, so only the prefix-sum map works
+- [Max Consecutive Ones III](/two-pointers/variable-window/max-consecutive-ones-iii/): the same "at most" window, asking for the longest instead of a count
+
+<NoteFigs figs={[
+  { src: f1, caption: 'The key line from my notes: answer = func(nums, goal) − func(nums, goal − 1), where func counts subarrays with sum at most goal.' },
+]} />

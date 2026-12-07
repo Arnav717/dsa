@@ -1,0 +1,155 @@
+---
+title: Maximum Points You Can Obtain from Cards
+description: Take exactly k cards from the two ends of a row to maximise the total. Try every split, the shifting left/right sums, and the "smallest middle window" view.
+lc: 1423
+link: https://leetcode.com/problems/maximum-points-you-can-obtain-from-cards/
+difficulty: medium
+pattern: Fixed sliding window (ends of the array)
+tags: [array, sliding-window, prefix-sum]
+time: O(k)
+space: O(1)
+sidebar:
+  order: 2
+source: [sliding-window and 2-pointer/Medium/Max points you can obtain from n cards.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import f1 from '../../../../assets/notes/maximum-points-you-can-obtain-from-cards-1.png';
+import f2 from '../../../../assets/notes/maximum-points-you-can-obtain-from-cards-2.png';
+
+## Problem
+
+Cards lie in a row; `cardPoints[i]` is the value of card `i`. You must take **exactly `k` cards**, and each card you take has to come from the **left end or the right end** of what is left. Return the largest total you can collect.
+
+- `1 ≤ k ≤ n ≤ 10⁵`, `1 ≤ cardPoints[i] ≤ 10⁴` (the total fits in `int`).
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[1,2,3,4,5,6,1], k = 3` | `12` | take `1` from the right, then `6`, then `5`: 1 + 6 + 5 |
+| `[2,2,2], k = 2` | `4` | any two cards |
+| `[9,7,7,9,7,7,9], k = 7` | `55` | take all cards |
+| `[6,2,3,4,7,2,1,7,1], k = 4` | `16` | `6, 2` from the left and `7, 1` from the right |
+
+## Intuition
+
+Picture the row as a necklace cut open: the cards you take always form **a piece of the left end plus a piece of the right end**. The order of picking does not matter; only *how many* come from each side.
+
+If `x` cards come from the left, then `k − x` must come from the right. So there are only `k + 1` possible picks:
+
+> left `k` + right `0`, left `k−1` + right `1`, …, left `0` + right `k`
+
+Start with all `k` from the left. Then, one at a time, **give back the innermost left card and take the next card from the right end**. Each shift is one subtraction and one addition, exactly like a fixed window that wraps around the end of the array.
+
+## Approaches
+
+<Approach name="Try every split, re-adding each time" level="brute" time="O(k²)" space="O(1)">
+
+For every `x` from `0` to `k`, add the first `x` cards and the last `k − x` cards.
+
+```cpp
+int brute(vector<int>& cardPoints, int k) {
+    int n = cardPoints.size(), best = 0;
+    for (int x = 0; x <= k; x++) {             // x cards from the left, k - x from the right
+        int sum = 0;
+        for (int i = 0; i < x; i++) sum += cardPoints[i];
+        for (int i = 0; i < k - x; i++) sum += cardPoints[n - 1 - i];
+        best = max(best, sum);
+    }
+    return best;
+}
+```
+
+**Why O(k²):** `k + 1` splits, each costing `k` additions. (Trying every *order* of picking would be 2ᵏ; noticing that only the split matters already brings it down to this.)
+
+</Approach>
+
+<Approach name="Shift cards from the left sum to the right sum" level="optimal" time="O(k)" space="O(1)">
+
+`lsum` = first `k` cards. Then walk `i` from `k − 1` down to `0`: remove `cardPoints[i]` from `lsum`, add the next card from the right end to `rsum`, and check `lsum + rsum`.
+
+```cpp
+int maxScore(vector<int>& cardPoints, int k) {
+    int n = cardPoints.size();
+    int lsum = 0, rsum = 0;
+    for (int i = 0; i < k; i++) lsum += cardPoints[i];   // take all k from the left
+    int best = lsum;
+    int rindex = n - 1;
+    for (int i = k - 1; i >= 0; i--) {   // give back one left card, take one right card
+        lsum -= cardPoints[i];
+        rsum += cardPoints[rindex];
+        rindex--;
+        best = max(best, lsum + rsum);
+    }
+    return best;
+}
+```
+
+**Why O(k):** `k` steps to build `lsum`, then `k` shifts of O(1) each. It does not even look at the middle `n − k` cards.
+
+</Approach>
+
+<Approach name="Smallest middle window (complement)" time="O(n)" space="O(1)">
+
+The cards you **leave** are always one contiguous block of `n − k` cards in the middle. Maximising what you take = minimising what you leave. So find the minimum-sum window of size `n − k` with a normal fixed window, and answer `total − minMiddle`.
+
+```cpp
+int middleWindow(vector<int>& cardPoints, int k) {
+    int n = cardPoints.size(), w = n - k;      // cards we leave behind
+    int total = 0;
+    for (int x : cardPoints) total += x;
+    if (w == 0) return total;
+    int sum = 0;
+    for (int i = 0; i < w; i++) sum += cardPoints[i];
+    int minMid = sum;
+    for (int r = w; r < n; r++) {
+        sum += cardPoints[r] - cardPoints[r - w];
+        minMid = min(minMid, sum);
+    }
+    return total - minMid;
+}
+```
+
+**Why O(n):** one pass for the total, one pass for the window. Slower than O(k) when `k` is small, but it shows the problem is a standard fixed window in disguise.
+
+</Approach>
+
+## Dry run
+
+`cardPoints = [6,2,3,4,7,2,1,7,1], k = 4` (the example from my notes)
+
+| step | left cards | right cards | lsum | rsum | lsum + rsum | best |
+|---|---|---|---|---|---|---|
+| start | 6 2 3 4 | | 15 | 0 | 15 | 15 |
+| i = 3 | 6 2 3 | 1 | 11 | 1 | 12 | 15 |
+| i = 2 | 6 2 | 7 1 | 8 | 8 | **16** | **16** |
+| i = 1 | 6 | 1 7 1 | 6 | 9 | 15 | 16 |
+| i = 0 | | 2 1 7 1 | 0 | 11 | 11 | 16 |
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Every split | O(k²) | O(1) | explaining the idea |
+| **Shift left → right** | **O(k)** | **O(1)** | always |
+| Middle window | O(n) | O(1) | you think in "what is left behind" terms |
+
+## Edge cases & mistakes
+
+- **`k = n`:** you take everything. The shift loop still works (all splits give the same total); the complement version needs the `w == 0` guard because a window of size 0 makes no sense.
+- **Greedy does not work:** "take the bigger end each time" fails on `[2,100,1,1,1,3], k = 2`. Greedy takes `3`, then `2` = 5, but taking `2` then `100` from the left gives 102. A small card can hide a big one behind it, so compare all `k + 1` splits.
+- **Off-by-one on the right side:** the right card added at each shift is `cardPoints[n − 1]`, then `n − 2`, … Keep a separate `rindex` instead of computing it from `i`.
+- **Starting `best` at 0:** fine here because all points are positive, but starting from `lsum` is the habit that also works with negatives.
+
+## Related
+
+- [Maximum Sum Subarray of Size K](/two-pointers/fixed-window/maximum-sum-subarray-of-size-k/): the plain fixed window
+- [Minimum Operations to Reduce X to Zero](https://leetcode.com/problems/minimum-operations-to-reduce-x-to-zero/): take from both ends again; solved with the "middle window" complement idea
+- [Maximum Average Subarray I](https://leetcode.com/problems/maximum-average-subarray-i/): fixed window, one direction
+
+<NoteFigs figs={[
+  { src: f1, caption: 'arr = [6,2,3,4,7,2,1,7,1], k = 4: one possible pick, 1 card from the left (6) and 3 from the right (1, 7, 1).' },
+  { src: f2, caption: 'lsum / rsum after each shift: 15+0, 11+1, 8+8, 6+9, 0+11. The best total, 16, is boxed.' },
+]} />
