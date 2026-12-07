@@ -1,0 +1,183 @@
+---
+title: 3Sum
+description: Find all unique triplets that add up to zero. Three loops with a set, a hash set per first number, then sort + fix one number + two pointers with duplicate skipping.
+lc: 15
+link: https://leetcode.com/problems/3sum/
+difficulty: medium
+pattern: Sort + two pointers
+tags: [array, two-pointers, sorting]
+amazon: true
+time: O(n²)
+space: O(1) extra (besides output and sort)
+sidebar:
+  order: 8
+source: [sliding-window and 2-pointer/2 pointer/Triplet sum to zero.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+Given an integer array `nums`, return **every** triplet `[a, b, c]` taken from three different positions with `a + b + c = 0`.
+
+- The answer must not contain the same triplet twice (`[-1,0,1]` and `[0,1,-1]` count as the same).
+- Order of triplets and order inside a triplet don't matter.
+- `3 ≤ n ≤ 3000`, `−10⁵ ≤ nums[i] ≤ 10⁵`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[-1,0,1,2,-1,-4]` | `[[-1,-1,2],[-1,0,1]]` | `-1 + 0 + 1` appears twice in the array (two different −1s) but is listed once |
+| `[0,1,1]` | `[]` | the only sum is 2 |
+| `[0,0,0]` | `[[0,0,0]]` | |
+
+## Intuition
+
+If you fix the first number `a`, the other two must add up to `−a`. That is [Two Sum II](/two-pointers/opposite-ends/two-sum-ii-input-array-is-sorted/) on the part of the array to the right of `a`, and if the array is sorted, Two Sum II takes one O(n) pointer walk.
+
+> **Sort. For each `i`: find pairs in `i+1 … n−1` with `nums[l] + nums[r] = −nums[i]` using two pointers.**
+
+Sorting also solves the duplicate problem for free: equal values sit next to each other, so "skip a value equal to the one I just used" is enough to never produce the same triplet twice. No set needed.
+
+## Approaches
+
+<Approach name="Three loops + set" level="brute" time="O(n³ log m)" space="O(m)">
+
+Try every triple of positions. Sort each found triplet so equal triplets look identical, and let a `set` drop the copies (`m` = number of distinct triplets).
+
+```cpp
+vector<vector<int>> threeSum(vector<int>& nums) {
+    int n = nums.size();
+    set<vector<int>> found;
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+            for (int k = j + 1; k < n; k++)
+                if (nums[i] + nums[j] + nums[k] == 0) {
+                    vector<int> t = {nums[i], nums[j], nums[k]};
+                    sort(t.begin(), t.end());          // same triplet, same order
+                    found.insert(t);
+                }
+    return vector<vector<int>>(found.begin(), found.end());
+}
+```
+
+**Why O(n³):** all triples. n = 3000 gives 4.5 × 10⁹: far too slow.
+
+</Approach>
+
+<Approach name="Fix i, hash set for the other two" level="better" time="O(n² log m)" space="O(n + m)">
+
+Fix `i`. Walk `j` to the right; the third number must be `−(nums[i] + nums[j])`. A hash set of values seen between `i` and `j` answers "is it there?" in O(1). Still needs the `set` for duplicates.
+
+```cpp
+vector<vector<int>> threeSum(vector<int>& nums) {
+    int n = nums.size();
+    set<vector<int>> found;
+    for (int i = 0; i < n; i++) {
+        unordered_set<int> seen;                    // values strictly between i and j
+        for (int j = i + 1; j < n; j++) {
+            int third = -(nums[i] + nums[j]);
+            if (seen.count(third)) {
+                vector<int> t = {nums[i], nums[j], third};
+                sort(t.begin(), t.end());
+                found.insert(t);
+            }
+            seen.insert(nums[j]);
+        }
+    }
+    return vector<vector<int>>(found.begin(), found.end());
+}
+```
+
+**Why O(n²):** two loops with O(1) hash lookups (plus a log factor for the result set). The extra memory and hashing make it slower in practice than the next one.
+
+</Approach>
+
+<Approach name="Sort + fix one + two pointers" level="optimal" time="O(n²)" space="O(1) extra">
+
+Sort. For each `i` (skipping a value equal to the previous `i`), run two pointers on `i+1 … n−1`:
+
+- `sum < 0` → need bigger → `l++`
+- `sum > 0` → need smaller → `r--`
+- `sum == 0` → record it, move **both** pointers, then skip copies of the values just used.
+
+```cpp
+vector<vector<int>> threeSum(vector<int>& nums) {
+    sort(nums.begin(), nums.end());
+    int n = nums.size();
+    vector<vector<int>> res;
+    for (int i = 0; i + 2 < n; i++) {
+        if (i > 0 && nums[i] == nums[i - 1]) continue;   // same first number as before
+        if (nums[i] > 0) break;                          // smallest is positive: no more zeros
+        int l = i + 1, r = n - 1;
+        while (l < r) {
+            int sum = nums[i] + nums[l] + nums[r];
+            if (sum < 0) l++;
+            else if (sum > 0) r--;
+            else {
+                res.push_back({nums[i], nums[l], nums[r]});
+                l++;
+                r--;
+                while (l < r && nums[l] == nums[l - 1]) l++;   // skip duplicate l
+                while (l < r && nums[r] == nums[r + 1]) r--;   // skip duplicate r
+            }
+        }
+    }
+    return res;
+}
+```
+
+**Why O(n²):** sorting is O(n log n); then n values of `i`, each with an O(n) pointer walk. Extra space is O(1) besides the output (and whatever `sort` uses).
+
+</Approach>
+
+## Visualize it
+
+`i` = fixed number (yellow), blue = `l` and `r`, grey = values before `i`, green = a triplet just found. Found triplets collect on the right.
+
+<Stepper client:visible trace="3sum" />
+
+## Dry run
+
+`nums = [-1, 0, 1, 2, -1, -4]` → sorted `[-4, -1, -1, 0, 1, 2]` (indices 0 to 5)
+
+| i (val) | l | r | sum | action |
+|---|---|---|---|---|
+| 0 (−4) | 1 | 5 | −4 −1 +2 = −3 | l++ |
+| | 2 | 5 | −3 | l++ |
+| | 3 | 5 | −4 +0 +2 = −2 | l++ |
+| | 4 | 5 | −4 +1 +2 = −1 | l++ → `l == r`, done |
+| 1 (−1) | 2 | 5 | −1 −1 +2 = 0 | **found `[-1,-1,2]`**, l=3, r=4 |
+| | 3 | 4 | −1 +0 +1 = 0 | **found `[-1,0,1]`**, l=4, r=3, done |
+| 2 (−1) | | | | same as previous `i` → skip |
+| 3 (0) | 4 | 5 | 0 +1 +2 = 3 | r-- → `l == r`, done |
+| 4 | | | | `i + 2 < n` fails, stop |
+
+Result: `[[-1,-1,2], [-1,0,1]]`.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Three loops + set | O(n³) | O(m) for the set |
+| Hash set per `i` | O(n²) | O(n) + set |
+| **Sort + two pointers** | **O(n²)** | **O(1)** extra |
+
+## Edge cases & mistakes
+
+- **Skipping duplicates of `i` with `nums[i] == nums[i+1]`** (looking ahead) is wrong: for `[-1,-1,2]` it would skip the first −1, which is the one that needs the second −1 as a partner. Compare with the **previous** value.
+- **Skipping duplicates only after a match:** after `sum < 0` or `sum > 0` you don't need to skip; the next comparison handles it.
+- **Not moving both pointers after a match:** moving just one can loop forever or repeat the same triplet.
+- **`i < nums.size() - 2`** (my note): `size()` is unsigned, so for an array shorter than 2 this wraps to a huge number. LeetCode guarantees `n ≥ 3`, so it passes there, but `i + 2 < n` with an `int n` is safe everywhere.
+- **All zeros** `[0,0,0,0]` → exactly one `[0,0,0]`, thanks to the skips.
+- The `nums[i] > 0` break is an optional speed-up: three numbers that are all positive can't sum to 0.
+
+## Related
+
+- [Two Sum II](/two-pointers/opposite-ends/two-sum-ii-input-array-is-sorted/): the inner loop of this problem
+- [3Sum Closest](/two-pointers/opposite-ends/3sum-closest/): same loop, track the nearest sum
+- [3Sum Smaller](/two-pointers/opposite-ends/3sum-smaller/): same loop, count instead of list
+- [4Sum](/two-pointers/opposite-ends/4sum/): one more fixed number
+- [Two Sum](/arrays/hashing/two-sum/)

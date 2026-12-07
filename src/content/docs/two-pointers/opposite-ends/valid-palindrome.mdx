@@ -1,0 +1,120 @@
+---
+title: Valid Palindrome
+description: Check whether a sentence reads the same both ways after ignoring case and non-alphanumeric characters. Clean-and-reverse, then two pointers that skip junk in place.
+lc: 125
+link: https://leetcode.com/problems/valid-palindrome/
+difficulty: easy
+pattern: Two pointers (opposite ends)
+tags: [string, two-pointers]
+amazon: true
+time: O(n)
+space: O(1)
+sidebar:
+  order: 2
+source: [sliding-window and 2-pointer/2 pointer/Valid Palindrome.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Given a string `s`, decide whether it is a palindrome **after** two clean-up rules:
+
+- uppercase letters count as lowercase (`'A'` equals `'a'`);
+- every character that is not a letter or a digit is ignored (spaces, commas, colons, …).
+
+Return `true` or `false`.
+
+- `1 ≤ n ≤ 2 × 10⁵`, printable ASCII.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `"A man, a plan, a canal: Panama"` | `true` | cleaned: `amanaplanacanalpanama` |
+| `"race a car"` | `false` | cleaned: `raceacar`, reversed `racaecar` |
+| `" "` | `true` | cleaned string is empty, and an empty string is a palindrome |
+
+## Intuition
+
+Two people read the same sign: one from the left, one from the right. Each of them **skips** anything that is not a letter or a digit, then they call out the next real character. If the two calls ever differ (ignoring case), the sign is not a palindrome. If they meet in the middle without a mismatch, it is.
+
+> **Move `l` right past junk, move `r` left past junk, compare `tolower(s[l])` with `tolower(s[r])`.**
+
+We never need to build the cleaned string; the pointers clean while they walk.
+
+## Approaches
+
+<Approach name="Build the cleaned string, compare with its reverse" level="brute" time="O(n)" space="O(n)">
+
+Keep only letters and digits, lowercased. Then check whether that string equals its reverse.
+
+```cpp
+bool isPalindrome(string s) {
+    string t;
+    for (char c : s)
+        if (isalnum((unsigned char)c)) t += tolower((unsigned char)c);
+    string rev(t.rbegin(), t.rend());
+    return t == rev;
+}
+```
+
+**Why O(n) space:** `t` and `rev` are both up to n characters. Easy to write in an interview, but the follow-up is always "now without the extra string".
+
+</Approach>
+
+<Approach name="Two pointers that skip junk" level="optimal" time="O(n)" space="O(1)">
+
+`l` from the left, `r` from the right. Before comparing, move each pointer past characters that don't count. The inner loops also check `l < r` so they can't run past each other.
+
+```cpp
+bool isPalindrome(string s) {
+    int l = 0, r = s.size() - 1;
+    while (l < r) {
+        while (l < r && !isalnum((unsigned char)s[l])) l++;   // skip junk on the left
+        while (l < r && !isalnum((unsigned char)s[r])) r--;   // skip junk on the right
+        if (tolower((unsigned char)s[l]) != tolower((unsigned char)s[r]))
+            return false;
+        l++;
+        r--;
+    }
+    return true;
+}
+```
+
+**Why O(n):** `l` only moves right and `r` only moves left, so together they take at most n steps, even with the nested `while`s. Space is two indices.
+
+</Approach>
+
+## Dry run
+
+`s = "race a car"` (indices: `r0 a1 c2 e3 _4 a5 _6 c7 a8 r9`, `_` = space)
+
+| l | r | skipped | compare | result |
+|---|---|---|---|---|
+| 0 | 9 | | `r` vs `r` | equal, move in |
+| 1 | 8 | | `a` vs `a` | equal, move in |
+| 2 | 7 | | `c` vs `c` | equal, move in |
+| 3 | 6 → 5 | space at 6 | `e` vs `a` | **mismatch → false** |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Clean + reverse | O(n) | O(n) |
+| **Two pointers** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Only junk** (`" "`, `".,"`): the skip loops stop at `l == r`, the comparison is a character with itself, answer `true`.
+- **Digits count:** `"0P"` is `false` (`'0'` ≠ `'p'`). Using `isalpha` instead of `isalnum` would wrongly ignore digits.
+- **Forgetting `l < r` in the skip loops:** on a string of junk, `l` walks off the end.
+- **Case:** compare `tolower` of both sides, not the raw characters.
+- **`(unsigned char)` cast:** `isalnum` and `tolower` are undefined for negative `char` values. Not an issue for ASCII input, but the cast is the safe habit.
+
+## Related
+
+- [Valid Palindrome II](/two-pointers/opposite-ends/valid-palindrome-ii/): you may delete one character
+- [Reverse String](/two-pointers/opposite-ends/reverse-string/): same pointer walk, swapping instead of comparing
+- [Longest Palindromic Substring](/two-pointers/opposite-ends/longest-palindromic-substring/): pointers expand outward from a center
+- [Palindrome Linked List](https://leetcode.com/problems/palindrome-linked-list/): same check when you can't index from the back
