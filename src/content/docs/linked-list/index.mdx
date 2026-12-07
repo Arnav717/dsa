@@ -7,7 +7,36 @@ sidebar:
 
 import TopicOverview from "../../../components/site/TopicOverview.astro";
 
-Pointer rewiring, slow and fast pointers, reversal, merging with a dummy node.
+A linked list is a chain of nodes where each node knows only the next one. No jumping to index `i`: you walk. In exchange, inserting or deleting a node you already hold is O(1), you just rewire pointers.
+
+## Patterns in this topic
+
+| Pattern | Spot it when | Key move |
+|---|---|---|
+| **Basics** | Insert, delete, traverse | Keep a pointer to the node **before** the one you change |
+| **Fast & slow** | Middle, cycle, nth from end, palindrome | `slow` moves 1, `fast` moves 2 (or starts n ahead) |
+| **Reversal** | Reverse all / part, reorder | `prev`, `curr`, `next`: save next, point back, step |
+| **Merge & dummy node** | Merge sorted lists, add numbers, build a new list | A dummy head removes the "is this the first node?" special case |
+
+## Templates
+
+```cpp
+struct ListNode { int val; ListNode* next; ListNode(int x) : val(x), next(nullptr) {} };
+
+// Reverse
+ListNode* prev = nullptr, *curr = head;
+while (curr) { ListNode* nxt = curr->next; curr->next = prev; prev = curr; curr = nxt; }
+// prev is the new head
+
+// Middle (second middle for even length)
+ListNode* slow = head, *fast = head;
+while (fast && fast->next) { slow = slow->next; fast = fast->next->next; }
+
+// Dummy node
+ListNode dummy(0); ListNode* tail = &dummy;
+// ... tail->next = node; tail = tail->next;
+// return dummy.next;
+```
 
 ## Problems
 

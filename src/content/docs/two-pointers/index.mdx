@@ -7,7 +7,39 @@ sidebar:
 
 import TopicOverview from "../../../components/site/TopicOverview.astro";
 
-Two indices that walk toward each other or together, and windows that grow and shrink.
+Instead of checking every pair (O(n²)), keep two indices and move them with a rule that never skips the answer. Each index only moves forward, so the total work is O(n).
+
+## Patterns in this topic
+
+| Pattern | Spot it when | Rule |
+|---|---|---|
+| **Opposite ends** | Sorted array, pair / triplet with a target sum, palindrome | Sum too small → `l++`; too big → `r--` |
+| **Same direction** | Remove / move in place, merge two sorted arrays, partition | `read` scans everything, `write` marks where the next kept item goes |
+| **Fixed window** | "subarray of size k" | Add the element entering, remove the one leaving |
+| **Variable window** | Longest / shortest substring or subarray with a condition | Grow `r`; while invalid shrink `l`; update answer |
+| **Exactly K** | Count subarrays with *exactly* k of something | `atMost(k) − atMost(k − 1)` |
+
+## Templates
+
+```cpp
+// Opposite ends on a sorted array
+int l = 0, r = n - 1;
+while (l < r) {
+    int sum = a[l] + a[r];
+    if (sum == target) { /* found */ break; }
+    if (sum < target) l++; else r--;
+}
+
+// Variable sliding window (longest valid)
+int l = 0, best = 0;
+for (int r = 0; r < n; r++) {
+    add(a[r]);
+    while (!valid()) remove(a[l++]);
+    best = max(best, r - l + 1);
+}
+```
+
+Why the variable window is O(n): `l` and `r` each move at most n times, so the inner `while` runs at most n times **in total**.
 
 ## Problems
 

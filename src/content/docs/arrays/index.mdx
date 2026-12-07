@@ -7,7 +7,37 @@ sidebar:
 
 import TopicOverview from "../../../components/site/TopicOverview.astro";
 
-Scanning, counting with hash maps, prefix sums, Kadane and Moore voting, matrices.
+An array is a row of boxes next to each other in memory, so jumping to box `i` is instant. Almost every DSA topic is built on top of arrays, so this is where to start.
+
+## Patterns in this topic
+
+| Pattern | Spot it when | Core idea |
+|---|---|---|
+| **Array basics** | Rotate, remove, move, find max / missing | One or two careful passes, often in place with a write pointer |
+| **Hashing & counting** | "Have I seen…?", frequency, anagram, duplicate | Trade O(n) memory for O(1) lookups |
+| **Prefix sum** | Sum of a subarray, "subarray sum = k" | `sum(l..r) = pre[r+1] − pre[l]`; store prefix sums in a map |
+| **Kadane & Moore** | Max subarray sum, majority element | Carry one running state, reset when it stops helping |
+| **Matrix** | Rotate, spiral, mark rows/cols | Index math: transpose, layer boundaries |
+
+## Templates
+
+```cpp
+// Frequency count
+unordered_map<int, int> freq;
+for (int x : nums) freq[x]++;
+
+// "Have I seen the complement?" (Two Sum shape)
+unordered_map<int, int> seen;            // value -> index
+for (int i = 0; i < n; i++) {
+    if (seen.count(target - nums[i])) { /* found */ }
+    seen[nums[i]] = i;
+}
+
+// Prefix sum + map: count subarrays with sum k
+unordered_map<long long, int> cnt{{0, 1}};
+long long pre = 0; int ans = 0;
+for (int x : nums) { pre += x; ans += cnt[pre - k]; cnt[pre]++; }
+```
 
 ## Problems
 

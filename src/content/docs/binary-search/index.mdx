@@ -7,7 +7,30 @@ sidebar:
 
 import TopicOverview from "../../../components/site/TopicOverview.astro";
 
-Halve the search space every step: on sorted arrays, rotated arrays and on the answer itself.
+Guess the middle, and use the answer ("too big" / "too small") to throw away half of what's left. 10⁹ candidates need only about 30 guesses.
+
+Binary search works on anything with a **yes/no boundary**: a sorted array, a rotated array where one half is always sorted, or a range of possible answers where "does x work?" flips from no to yes exactly once.
+
+## Patterns in this topic
+
+| Pattern | Spot it when | Key move |
+|---|---|---|
+| **Classic & bounds** | Sorted array: find x, first / last position, insert position, floor / ceil | Keep `ans` when the condition holds and keep searching one side |
+| **Rotated arrays** | Sorted then rotated | One half of `[lo, mid, hi]` is always sorted: check if the target is inside it |
+| **On the answer** | "minimum speed / capacity / days such that…", "maximise the minimum" | Binary search the answer range with a `feasible(x)` check |
+
+## Template
+
+```cpp
+int lo = L, hi = R, ans = -1;
+while (lo <= hi) {
+    int mid = lo + (hi - lo) / 2;     // no overflow
+    if (condition(mid)) { ans = mid; hi = mid - 1; }   // first true
+    else lo = mid + 1;
+}
+```
+
+Flip to `lo = mid + 1` on true to find the **last** true instead.
 
 ## Problems
 
