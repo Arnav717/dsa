@@ -1,0 +1,168 @@
+---
+title: Two Sum
+description: Find two indices whose values add up to the target. Brute force, sort + two pointers, and the one-pass hash map.
+lc: 1
+link: https://leetcode.com/problems/two-sum/
+difficulty: easy
+pattern: Hash map lookup
+tags: [array, hash-map, two-pointers]
+amazon: true
+time: O(n)
+space: O(n)
+sidebar:
+  order: 1
+source: [arrays/medium/Two Sum.md, neetcode 250/arrays/2 sum.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+import f1 from '../../../../assets/notes/two-sum-1.png';
+import f2 from '../../../../assets/notes/two-sum-2.png';
+import f3 from '../../../../assets/notes/two-sum-3.png';
+
+## Problem
+
+You get an array `nums` and a number `target`. Find **two different positions** `i` and `j` such that `nums[i] + nums[j] == target`, and return `[i, j]`.
+
+- There is **exactly one** answer.
+- You can't use the same position twice (but two positions can hold the same value, like `[3, 3]`).
+- `2 ≤ n ≤ 10⁴`, values and target fit in `int`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `nums = [2,7,11,15], target = 9` | `[0,1]` | 2 + 7 = 9 |
+| `nums = [3,2,4], target = 6` | `[1,2]` | 2 + 4 = 6 (not 3 + 3: that's the same position twice) |
+| `nums = [3,3], target = 6` | `[0,1]` | two different positions with the same value |
+
+## Intuition
+
+Think of a party where everyone wears a number, and you want two people whose numbers add to 14. You can walk around and, for each person, check every other person (slow). Or you keep a **guest list**: when someone with 6 arrives, you look up "is there an 8 on the list?". If not, you add 6 to the list and move on.
+
+The key observation: for each number `x`, the partner is fixed: it **must** be `target − x`. So the question "is there a pair?" turns into "have I already seen `target − x`?", and a hash map answers that in O(1).
+
+## Approaches
+
+<Approach name="Check every pair" level="brute" time="O(n²)" space="O(1)">
+
+Try every pair `(i, j)` with `j > i`. Starting `j` at `i + 1` skips the pair with itself and avoids checking `(1, 0)` after `(0, 1)`.
+
+```cpp
+vector<int> twoSum(vector<int>& nums, int target) {
+    int n = nums.size();
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+            if (nums[i] + nums[j] == target) return {i, j};
+    return {};
+}
+```
+
+**Why O(n²):** about n²/2 pairs. With n = 10⁴ that is 5 × 10⁷ checks: passes, but it's the answer the interviewer wants you to improve.
+
+</Approach>
+
+<Approach name="Sort + two pointers" level="better" time="O(n log n)" space="O(n)">
+
+If the array were sorted, put `l` at the smallest and `r` at the largest value:
+
+- sum too small → the only way up is to move `l` right;
+- sum too big → move `r` left;
+- equal → done.
+
+Sorting loses the original positions, so sort **(value, index)** pairs.
+
+```cpp
+vector<int> twoSum(vector<int>& nums, int target) {
+    int n = nums.size();
+    vector<pair<int,int>> v(n);              // {value, original index}
+    for (int i = 0; i < n; i++) v[i] = {nums[i], i};
+    sort(v.begin(), v.end());
+    int l = 0, r = n - 1;
+    while (l < r) {
+        int sum = v[l].first + v[r].first;
+        if (sum == target) return {min(v[l].second, v[r].second), max(v[l].second, v[r].second)};
+        if (sum < target) l++;
+        else r--;
+    }
+    return {};
+}
+```
+
+**Why O(n log n):** sorting dominates; the pointer walk is O(n). Space O(n) for the pairs.
+This is the best choice when the question asks **"does a pair exist?"** on an already sorted array (then it is O(n) time, O(1) space: see [Two Sum II](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/)).
+
+</Approach>
+
+<Approach name="One pass with a hash map" level="optimal" time="O(n)" space="O(n)">
+
+Walk once. For each `nums[i]`, compute `need = target − nums[i]`.
+
+- If `need` is already in the map, its index plus `i` is the answer.
+- Otherwise store `nums[i] → i` and keep going.
+
+Checking **before** inserting is what stops `[3, …]` with target 6 from pairing 3 with itself.
+
+```cpp
+vector<int> twoSum(vector<int>& nums, int target) {
+    unordered_map<int, int> seen;   // value -> index
+    for (int i = 0; i < nums.size(); i++) {
+        int need = target - nums[i];
+        if (seen.count(need))
+            return {seen[need], i};
+        seen[nums[i]] = i;
+    }
+    return {};
+}
+```
+
+**Why O(n):** one loop, each map lookup/insert is O(1) on average. Space O(n): in the worst case the map holds every value.
+(With `map` instead of `unordered_map` it's O(n log n). Same idea, slower lookups.)
+
+</Approach>
+
+## Visualize it
+
+Change the input and press **Play**. Green cells = the pair found; the map on the right fills as we go.
+
+<Stepper client:visible trace="two-sum" />
+
+## Dry run
+
+`nums = [2, 6, 5, 8, 11]`, `target = 14`
+
+| i | nums[i] | need | need in map? | map after |
+|---|---|---|---|---|
+| 0 | 2 | 12 | no | `{2:0}` |
+| 1 | 6 | 8 | no | `{2:0, 6:1}` |
+| 2 | 5 | 9 | no | `{2:0, 6:1, 5:2}` |
+| 3 | 8 | 6 | **yes, at 1** | return `[1, 3]` |
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Every pair | O(n²) | O(1) | Explaining the starting point |
+| Sort + two pointers | O(n log n) | O(n) | Input already sorted, or need all pairs without duplicates (3Sum) |
+| Hash map, one pass | **O(n)** | O(n) | Default answer |
+
+## Edge cases & mistakes
+
+- **Same element twice:** `nums = [3, 2, 4], target = 6`. Inserting before checking would return `[0, 0]`. Check first, then insert.
+- **Duplicate values:** `[3, 3]` works because the first 3 is in the map when the second arrives.
+- **Negative numbers / zero:** nothing special, hashing doesn't care.
+- **Returning values instead of indices** in the two-pointer version: sort the (value, index) pairs, not the raw values.
+
+## Related
+
+- [Two Sum II, sorted input](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/): two pointers, O(1) space
+- [3Sum](https://leetcode.com/problems/3sum/): fix one number, run two pointers on the rest
+- [4Sum](https://leetcode.com/problems/4sum/): two fixed numbers + two pointers
+- [Count subarrays with sum K](https://leetcode.com/problems/subarray-sum-equals-k/): same "have I seen what I need?" trick on prefix sums
+
+<NoteFigs figs={[
+  { src: f1, caption: 'Hash map idea: while scanning, store (element, index); for 8 we look up 14 − 8 = 6 and find it.' },
+  { src: f2, caption: 'Two pointers on sorted [2,5,6,8,11], target 14: 2+11=13 → l++, 5+11=16 → r--, 5+8=13 → l++, 6+8=14 ✓.' },
+  { src: f3, caption: 'The YES / NO version (does any pair exist?): sort, then move left or right.' },
+]} />

@@ -1,0 +1,84 @@
+---
+/** Every problem on the site, filterable on the client. */
+import { getCollection } from 'astro:content';
+import { TOPICS } from '../../data/topics.mjs';
+const rank = new Map(TOPICS.map((t, i) => [t.slug, i]));
+const rows = (await getCollection('docs'))
+	.filter((e) => e.data.difficulty)
+	.map((e) => {
+		const [topic, group] = e.id.split('/');
+		const t = TOPICS.find((x) => x.slug === topic);
+		return { e, topic, t, g: t?.groups.find((x) => x.slug === group) };
+	})
+	.sort((a, b) => (rank.get(a.topic) ?? 99) - (rank.get(b.topic) ?? 99) || (a.e.data.sidebar.order ?? 99) - (b.e.data.sidebar.order ?? 99));
+---
+<div class="pt not-content">
+	<div class="filters">
+		<input type="search" placeholder="Search problems…" data-q aria-label="Search problems" />
+		<select data-topic aria-label="Topic">
+			<option value="">All topics</option>
+			{TOPICS.map((t) => <option value={t.slug}>{t.name}</option>)}
+		</select>
+		<select data-diff aria-label="Difficulty">
+			<option value="">Any level</option><option>easy</option><option>medium</option><option>hard</option>
+		</select>
+		<label><input type="checkbox" data-amz /> ★ Amazon</label>
+		<label><input type="checkbox" data-todo /> Hide solved</label>
+		<span class="count" data-count></span>
+	</div>
+	<table>
+		<thead><tr><th></th><th>Problem</th><th>Topic · pattern</th><th>Level</th><th>Best</th><th>Link</th></tr></thead>
+		<tbody>
+			{rows.map(({ e, topic, t, g }) => (
+				<tr data-row data-topic={topic} data-diff={e.data.difficulty} data-amz={e.data.amazon ? '1' : ''} data-path={`/${e.id}/`} data-text={`${e.data.title} ${e.data.lc ?? ''} ${(e.data.tags ?? []).join(' ')} ${e.data.pattern ?? ''}`.toLowerCase()}>
+					<td class="tick" data-tick></td>
+					<td><a href={`/${e.id}/`}>{e.data.title}</a>{e.data.amazon && <span class="star" title="Amazon tagged"> ★</span>}</td>
+					<td class="dim">{t?.short}{g ? ` · ${g.name}` : ''}</td>
+					<td><span class={`d d-${e.data.difficulty}`}>{e.data.difficulty}</span></td>
+					<td class="mono">{e.data.time ?? ''}</td>
+					<td>{e.data.link && <a class="ext" href={e.data.link} target="_blank" rel="noopener">{e.data.lc ? `LC ${e.data.lc}` : 'link'} ↗</a>}</td>
+				</tr>
+			))}
+		</tbody>
+	</table>
+</div>
+<script>
+	const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
+	const q = $<HTMLInputElement>('[data-q]'), tp = $<HTMLSelectElement>('[data-topic]'), df = $<HTMLSelectElement>('[data-diff]');
+	const amz = $<HTMLInputElement>('[data-amz]'), todo = $<HTMLInputElement>('[data-todo]'), count = $<HTMLElement>('[data-count]');
+	const rows = [...document.querySelectorAll<HTMLTableRowElement>('[data-row]')];
+	const done = new Set<string>(JSON.parse(localStorage.getItem('dsa-done') || '[]'));
+	rows.forEach((r) => { if (done.has(r.dataset.path!)) r.querySelector('[data-tick]')!.textContent = '✓'; });
+	function apply() {
+		const s = q.value.trim().toLowerCase();
+		let n = 0;
+		for (const r of rows) {
+			const ok = (!s || r.dataset.text!.includes(s)) && (!tp.value || r.dataset.topic === tp.value) && (!df.value || r.dataset.diff === df.value) && (!amz.checked || r.dataset.amz === '1') && (!todo.checked || !done.has(r.dataset.path!));
+			r.hidden = !ok;
+			if (ok) n++;
+		}
+		count.textContent = `${n} of ${rows.length}`;
+	}
+	[q, tp, df, amz, todo].forEach((el) => el.addEventListener('input', apply));
+	apply();
+</script>
+<style>
+	.filters { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 1.5rem 0 1rem; font-size: 0.85rem; color: var(--sd-dim); }
+	.filters input[type='search'], .filters select { font: inherit; color: var(--sd-white); background: var(--sd-bg); border: 1px solid var(--sd-line-strong); border-radius: 6px; padding: 0.4rem 0.6rem; }
+	.filters input[type='search'] { flex: 1 1 14rem; }
+	.filters label { display: inline-flex; gap: 0.35rem; align-items: center; cursor: pointer; }
+	.count { margin-left: auto; color: var(--sd-faint); font-size: 0.8rem; }
+	table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--sd-line); border-radius: 8px; overflow: hidden; font-size: 0.875rem; }
+	th { text-align: left; font-weight: 500; color: var(--sd-dim); background: var(--sd-panel); }
+	th, td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--sd-line); }
+	tr:last-child td { border-bottom: 0; }
+	td a { color: var(--sd-white); text-decoration: none; }
+	td a:hover { text-decoration: underline; }
+	.tick { width: 1.5rem; color: var(--sd-green); }
+	.dim { color: var(--sd-dim); }
+	.mono { font-family: var(--sl-font-mono); font-size: 0.8rem; color: var(--sd-dim); white-space: nowrap; }
+	.star { color: #ffb86b; }
+	.d-easy { color: var(--sd-green); } .d-medium { color: var(--sd-amber); } .d-hard { color: var(--sd-red); }
+	a.ext { color: var(--sd-dim); }
+	@media (max-width: 50rem) { table { display: block; overflow-x: auto; } }
+</style>

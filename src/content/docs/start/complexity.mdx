@@ -1,0 +1,44 @@
+---
+title: Complexity & C++ STL cheat sheet
+description: Big-O in plain words, and the cost of every STL operation you use in DSA.
+sidebar:
+  order: 3
+---
+
+## Big-O in plain words
+
+Big-O answers one question: **when the input doubles, how much more work?**
+
+| Complexity | Doubling n… | Example |
+|---|---|---|
+| O(1) | same work | array index, hash map lookup (average) |
+| O(log n) | +1 step | binary search |
+| O(n) | 2× work | one loop |
+| O(n log n) | a bit more than 2× | sorting |
+| O(n²) | 4× work | loop inside a loop |
+| O(2ⁿ) | squares the work | all subsets |
+
+**Space** counts the *extra* memory you create (arrays, maps, the recursion stack), not the input.
+
+## STL costs
+
+| Container | Operation | Cost |
+|---|---|---|
+| `vector` | `push_back`, `pop_back`, `[i]` | O(1) (amortised) |
+| `vector` | `insert` / `erase` in the middle | O(n) |
+| `unordered_map` / `unordered_set` | insert, find, erase | O(1) average, O(n) worst |
+| `map` / `set` | insert, find, erase, `lower_bound` | O(log n) |
+| `priority_queue` | `push`, `pop` | O(log n); `top` O(1) |
+| `stack` / `queue` / `deque` | push / pop at the ends | O(1) |
+| `sort` | | O(n log n) |
+| `lower_bound` / `upper_bound` on sorted vector | | O(log n) |
+| `string` `+=` one char | | O(1) amortised |
+| `s.substr(i, k)` | | O(k) — it copies |
+
+## Habits that avoid wrong answers
+
+- `int` holds about ±2.1 × 10⁹. Sums of many values or products → use `long long`.
+- `mid = lo + (hi - lo) / 2` never overflows; `(lo + hi) / 2` can.
+- `ceil(a / b)` for positive ints without floats or overflow: `a / b + (a % b != 0)`.
+- `int arr[256] = {-1};` sets **only** `arr[0]` to −1, the rest are 0. Use `vector<int> arr(256, -1);` or `fill`.
+- `v.size()` is unsigned: `v.size() - 1` on an empty vector is a huge number. Cast to `int` first.

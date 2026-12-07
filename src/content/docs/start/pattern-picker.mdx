@@ -1,0 +1,43 @@
+---
+title: Pattern picker
+description: Read the problem, match a phrase, pick the pattern. The cheat sheet I use before every contest.
+sidebar:
+  order: 2
+---
+
+Most problems are a known pattern in disguise. The words in the statement give it away.
+
+## Phrase → pattern
+
+| If the problem says… | Try |
+|---|---|
+| sorted array, find a pair / triplet | [Two pointers (opposite ends)](/two-pointers/), [binary search](/binary-search/) |
+| contiguous subarray / substring, longest / shortest | [Sliding window](/two-pointers/) |
+| subarray sum = k, negatives allowed | Prefix sum + hash map |
+| exactly k distinct / odd / ones | `atMost(k) − atMost(k − 1)` |
+| minimise the maximum / smallest x that works | [Binary search on the answer](/binary-search/) |
+| next greater / smaller, span, histogram | [Monotonic stack](/stack-queue/) |
+| top k / kth largest / stream median | Heap |
+| all subsets / permutations / combinations | [Backtracking](/recursion/) |
+| intervals, meetings, overlap | [Intervals](/greedy/) (sort by start) |
+| cycle / middle of a linked list | [Fast & slow pointers](/linked-list/) |
+| grid islands / connected parts | [DFS / BFS](/graphs/), union-find |
+| min steps / time for something to spread from many cells | [Multi-source BFS](/graphs/) |
+| prerequisites / ordering | [Topological sort](/graphs/) |
+| weighted shortest path | Dijkstra |
+| count ways / min cost with choices, repeated subproblems | [Dynamic programming](/dp/) |
+| prefix search, many words | Trie |
+| appears once, others twice / power of 2 | [Bit manipulation](/bits/) |
+
+## Constraint → target complexity
+
+The input size tells you how fast the solution has to be (about 10⁸ simple operations per second).
+
+| n up to | Aim for | Usually means |
+|---|---|---|
+| 10 – 12 | O(n!) / O(2ⁿ · n) | Try every permutation / subset |
+| 20 – 25 | O(2ⁿ) | Backtracking, bitmask |
+| 100 – 500 | O(n³) | Triple loop, interval DP |
+| 1,000 – 5,000 | O(n²) | Double loop, 2D DP |
+| 10⁵ – 10⁶ | O(n log n) or O(n) | Sort, binary search, heap, two pointers, hashing |
+| 10⁹ and up | O(log n) or O(1) | Binary search on the answer, math |

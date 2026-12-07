@@ -1,0 +1,53 @@
+---
+import { getCollection } from 'astro:content';
+import { TOPICS } from '../../data/topics.mjs';
+
+const all = await getCollection('docs');
+const pad = (n: number) => String(n).padStart(2, '0');
+const topics = TOPICS.map((t) => {
+	const probs = all.filter((e) => e.id.startsWith(t.slug + '/') && e.data.difficulty);
+	return { ...t, count: probs.length, paths: probs.map((p) => `/${p.id}/`) };
+});
+---
+
+<div class="home not-content">
+	<header class="sec-head">
+		<h2>Topics</h2>
+		<p>Ordered the way they build on each other. Each one starts with the pattern, then the problems.</p>
+	</header>
+	<div class="grid">
+		{topics.map((t, i) => (
+			<a class="card" href={`/${t.slug}/`} data-paths={JSON.stringify(t.paths)}>
+				<span class="num">{pad(i + 1)}</span>
+				<span class="name">{t.name}</span>
+				<span class="blurb">{t.blurb}</span>
+				<span class="foot">
+					<span>{t.count} {t.count === 1 ? 'problem' : 'problems'}</span>
+					<span class="prog" hidden></span>
+				</span>
+			</a>
+		))}
+	</div>
+</div>
+<script>
+	const done = new Set<string>(JSON.parse(localStorage.getItem('dsa-done') || '[]'));
+	document.querySelectorAll<HTMLElement>('.card[data-paths]').forEach((c) => {
+		const paths: string[] = JSON.parse(c.dataset.paths || '[]');
+		const n = paths.filter((p) => done.has(p)).length;
+		const el = c.querySelector<HTMLElement>('.prog');
+		if (el && n > 0) { el.textContent = `${n} solved`; el.hidden = false; }
+	});
+</script>
+<style>
+	.home { margin-top: 3.5rem; }
+	.sec-head h2 { margin: 0; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.025em; color: var(--sd-white); }
+	.sec-head p { margin: 0.375rem 0 1.5rem; color: var(--sd-dim); font-size: 0.9375rem; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.75rem; }
+	.card { display: flex; flex-direction: column; gap: 0.4rem; padding: 1.1rem 1.1rem 0.9rem; border: 1px solid var(--sd-line); border-radius: 10px; background: var(--sd-panel); text-decoration: none; transition: border-color 0.15s var(--sd-ease), background-color 0.15s var(--sd-ease); }
+	.card:hover { border-color: var(--sd-line-strong); background: var(--sd-panel-2); }
+	.num { font: 0.75rem var(--sl-font-mono); color: var(--sd-faint); }
+	.name { font-weight: 600; color: var(--sd-white); letter-spacing: -0.01em; }
+	.blurb { font-size: 0.85rem; line-height: 1.5; color: var(--sd-dim); flex: 1; }
+	.foot { display: flex; justify-content: space-between; margin-top: 0.4rem; font-size: 0.75rem; color: var(--sd-faint); }
+	.prog { color: var(--sd-green); }
+</style>

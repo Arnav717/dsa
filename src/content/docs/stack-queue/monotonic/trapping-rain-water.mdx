@@ -1,0 +1,213 @@
+---
+title: Trapping Rain Water
+description: How much rain water fits between bars of different heights. Brute force, prefix/suffix max, two pointers in O(1) space, and the monotonic stack version.
+lc: 42
+link: https://leetcode.com/problems/trapping-rain-water/
+gfg: https://www.geeksforgeeks.org/trapping-rain-water/
+difficulty: hard
+pattern: Two pointers · prefix max
+tags: [array, two-pointers, prefix-max, monotonic-stack]
+amazon: true
+time: O(n)
+space: O(1)
+sidebar:
+  order: 6
+source: [Stack and Queue/Monotonic Stack/Trapping Rainwater.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+import f1 from '../../../../assets/notes/trapping-rain-water-1.png';
+import f2 from '../../../../assets/notes/trapping-rain-water-2.png';
+import f3 from '../../../../assets/notes/trapping-rain-water-3.png';
+import f4 from '../../../../assets/notes/trapping-rain-water-4.png';
+import f5 from '../../../../assets/notes/trapping-rain-water-5.png';
+import f6 from '../../../../assets/notes/trapping-rain-water-6.png';
+
+## Problem
+
+`height[i]` is the height of a bar of width 1. After it rains, water gets stuck in the dips between bars. Return the **total units of water** trapped.
+
+- `1 ≤ n ≤ 2 × 10⁴`, `0 ≤ height[i] ≤ 10⁵`
+
+## Examples
+
+| Input | Output |
+|---|---|
+| `[0,1,0,2,1,0,1,3,2,1,2,1]` | `6` |
+| `[4,2,0,3,2,5]` | `9` |
+
+The first one is the picture at the top of the home page: water sits above indices 2, 4, 5, 6 and 9.
+
+## Intuition
+
+Stand on one bar and look left and right. Water above you can rise only until it spills over the **shorter** of the two tallest walls around you.
+
+> **water at i = min(tallest bar on the left, tallest bar on the right) − height[i]**
+
+(Count bar `i` itself in both "tallest" values, so the result is never negative.)
+
+That one formula is the whole problem. The approaches only differ in **how fast we find the two tallest walls** for every bar.
+
+## Approaches
+
+<Approach name="Scan both sides for every bar" level="brute" time="O(n²)" space="O(1)">
+
+For each `i`, loop left to find `leftMax`, loop right to find `rightMax`, add the formula.
+
+```cpp
+int trap(vector<int>& height) {
+    int n = height.size(), total = 0;
+    for (int i = 0; i < n; i++) {
+        int leftMax = 0, rightMax = 0;
+        for (int j = 0; j <= i; j++) leftMax = max(leftMax, height[j]);
+        for (int j = i; j < n; j++) rightMax = max(rightMax, height[j]);
+        total += min(leftMax, rightMax) - height[i];
+    }
+    return total;
+}
+```
+
+**Why O(n²):** for each of n bars we scan up to n bars again.
+
+</Approach>
+
+<Approach name="Precompute prefix max and suffix max" level="better" time="O(n)" space="O(n)">
+
+We keep recomputing the same maxima. Compute them once:
+
+- `pre[i]` = tallest bar in `0..i` → `pre[i] = max(pre[i-1], height[i])`
+- `suf[i]` = tallest bar in `i..n-1` → `suf[i] = max(suf[i+1], height[i])`
+
+Example `[2,1,0,5,3]` → `pre = [2,2,2,5,5]`.
+
+```cpp
+int trap(vector<int>& height) {
+    int n = height.size();
+    vector<int> pre(n), suf(n);
+    pre[0] = height[0];
+    for (int i = 1; i < n; i++) pre[i] = max(pre[i - 1], height[i]);
+    suf[n - 1] = height[n - 1];
+    for (int i = n - 2; i >= 0; i--) suf[i] = max(suf[i + 1], height[i]);
+    int total = 0;
+    for (int i = 0; i < n; i++) total += min(pre[i], suf[i]) - height[i];
+    return total;
+}
+```
+
+**Why O(n):** three separate passes (3n steps). Space O(2n) for the two arrays.
+
+</Approach>
+
+<Approach name="Two pointers" level="optimal" time="O(n)" space="O(1)">
+
+Do we really need **both** maxima exactly? No, only the smaller one.
+
+Put `l` at the left end and `r` at the right end, and keep `lMax` (tallest seen from the left) and `rMax` (tallest seen from the right).
+
+- If `height[l] ≤ height[r]`: there is a wall on the right at least as tall as `height[l]`. So for bar `l` the **left side is the limit**, and its water is `lMax − height[l]` (or `lMax` grows if this bar is taller). Move `l` right.
+- Otherwise the same logic applies to `r` with `rMax`. Move `r` left.
+
+We always process the side with the **smaller** bar, because that side's max is guaranteed to be the bottleneck.
+
+```cpp
+int trap(vector<int>& height) {
+    int l = 0, r = height.size() - 1;
+    int lMax = 0, rMax = 0, total = 0;
+    while (l < r) {
+        if (height[l] <= height[r]) {      // left side is the limit
+            if (height[l] >= lMax) lMax = height[l];
+            else total += lMax - height[l];
+            l++;
+        } else {                           // right side is the limit
+            if (height[r] >= rMax) rMax = height[r];
+            else total += rMax - height[r];
+            r--;
+        }
+    }
+    return total;
+}
+```
+
+**Why O(n), O(1):** every step moves one pointer inward, so n − 1 steps total, and we only keep four integers.
+
+</Approach>
+
+<Approach name="Monotonic stack (fill layer by layer)" time="O(n)" space="O(n)">
+
+A different way to see it: water fills **horizontal layers**. Keep a stack of indices with decreasing heights. When a taller bar `i` arrives, the bar on top of the stack is a "bottom" with a wall on each side (`st.top()` after popping, and `i`). The layer above it holds `width × (min(leftWall, rightWall) − bottom)`.
+
+```cpp
+int trap(vector<int>& height) {
+    stack<int> st;                         // indices, heights decreasing
+    int total = 0;
+    for (int i = 0; i < height.size(); i++) {
+        while (!st.empty() && height[i] > height[st.top()]) {
+            int bottom = st.top(); st.pop();
+            if (st.empty()) break;         // no left wall
+            int left = st.top();
+            int width = i - left - 1;
+            int h = min(height[left], height[i]) - height[bottom];
+            total += width * h;
+        }
+        st.push(i);
+    }
+    return total;
+}
+```
+
+**Why O(n):** each index is pushed once and popped at most once. Worth knowing because the same stack shape solves [Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/).
+
+</Approach>
+
+## Visualize it
+
+Blue = water settled so far. Watch how the pointer on the **shorter** side is the one that moves.
+
+<Stepper client:visible trace="trapping-rain-water" />
+
+## Dry run (two pointers)
+
+`height = [2, 1, 2, 4, 1, 2, 5]`
+
+| l | r | compare | action | lMax | rMax | total |
+|---|---|---|---|---|---|---|
+| 0 | 6 | 2 ≤ 5 | new lMax | 2 | 0 | 0 |
+| 1 | 6 | 1 ≤ 5 | water 2 − 1 = 1 | 2 | 0 | 1 |
+| 2 | 6 | 2 ≤ 5 | new lMax (equal) | 2 | 0 | 1 |
+| 3 | 6 | 4 ≤ 5 | new lMax | 4 | 0 | 1 |
+| 4 | 6 | 1 ≤ 5 | water 4 − 1 = 3 | 4 | 0 | 4 |
+| 5 | 6 | 2 ≤ 5 | water 4 − 2 = 2 | 4 | 0 | **6** |
+| 6 | 6 | stop | | | | 6 |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Brute force | O(n²) | O(1) |
+| Prefix + suffix max | O(n) | O(n) |
+| **Two pointers** | **O(n)** | **O(1)** |
+| Monotonic stack | O(n) | O(n) |
+
+## Edge cases & mistakes
+
+- **Fewer than 3 bars:** no dip possible → 0. The two-pointer loop handles it (it never adds water).
+- **Using `>` instead of `>=` when updating `lMax`:** with `>`, an equal bar falls into the `else` and adds `lMax − height[l] = 0`. Harmless, but `>=` reads clearer.
+- **Forgetting bar `i` itself in the max** (brute force): then `min(...) − height[i]` can go negative. Start the scans at `j = i`.
+- **Overflow:** max total is about 2 × 10⁴ × 10⁵ = 2 × 10⁹. That's right at the edge of `int`; LeetCode's tests fit, but `long long` is the safe habit.
+
+## Related
+
+- [Container With Most Water](https://leetcode.com/problems/container-with-most-water/): same two pointers, but only two walls count
+- [Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/): monotonic stack
+- [Trapping Rain Water II](https://leetcode.com/problems/trapping-rain-water-ii/): 2D version, uses a heap
+
+<NoteFigs figs={[
+  { src: f1, caption: 'The problem: bars with heights [0,1,0,2,1,0,1,3,2,1,2,1], water shaded.' },
+  { src: f2, caption: 'Water per index: 1 + 4 + 1 = 6.' },
+  { src: f3, caption: 'Prefix max of [2,1,0,5,3] is [2,2,2,5,5].' },
+  { src: f4, caption: 'Suffix max of [1,11,2,10] is [11,11,10,10].' },
+  { src: f5, caption: 'Two pointers start: l at 0, r at n−1, lMax = rMax = total = 0.' },
+  { src: f6, caption: 'Full two-pointer walk: l moves while it is the smaller side, total ends at 6.' },
+]} />

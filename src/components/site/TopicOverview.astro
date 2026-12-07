@@ -1,0 +1,41 @@
+---
+/** Lists every problem page of a topic, grouped by pattern, in sidebar order. */
+import { getCollection } from 'astro:content';
+import { TOPICS } from '../../data/topics.mjs';
+interface Props { topic: string }
+const t = TOPICS.find((x) => x.slug === Astro.props.topic)!;
+const all = (await getCollection('docs')).filter((e) => e.id.startsWith(t.slug + '/') && e.id.split('/').length === 3);
+const groups = t.groups
+	.map((g) => ({
+		...g,
+		items: all
+			.filter((e) => e.id.split('/')[1] === g.slug)
+			.sort((a, b) => (a.data.sidebar.order ?? 99) - (b.data.sidebar.order ?? 99) || a.data.title.localeCompare(b.data.title)),
+	}))
+	.filter((g) => g.items.length);
+---
+{groups.length === 0 && <p class="empty">Problems for this topic are being written. Check back soon.</p>}
+{groups.map((g) => (
+	<section class="tg">
+		<h3>{g.name}</h3>
+		<table class="ptable">
+			<thead><tr><th>Problem</th><th>Level</th><th>Best</th><th>Link</th></tr></thead>
+			<tbody>
+				{g.items.map((e) => (
+					<tr>
+						<td><a href={`/${e.id}/`}>{e.data.title}</a>{e.data.amazon && <span title="Amazon tagged" class="star"> ★</span>}</td>
+						<td>{e.data.difficulty ? <span class={`d-${e.data.difficulty}`}>{e.data.difficulty}</span> : <span class="muted">concept</span>}</td>
+						<td class="mono">{e.data.time ?? ''}</td>
+						<td>{e.data.link ? <a href={e.data.link} target="_blank" rel="noopener">{e.data.lc ? `LC ${e.data.lc}` : 'link'} ↗</a> : ''}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	</section>
+))}
+<style>
+	.tg h3 { margin-top: 2rem; }
+	.mono { font-family: var(--sl-font-mono); font-size: 0.8rem; color: var(--sd-dim); white-space: nowrap; }
+	.star { color: #ffb86b; }
+	.muted, .empty { color: var(--sd-faint); }
+</style>

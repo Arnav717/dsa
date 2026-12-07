@@ -1,0 +1,13 @@
+---
+/** One approach: header with level + complexity, then idea, code, notes inside. */
+interface Props { name: string; level?: 'brute' | 'better' | 'optimal'; time: string; space: string }
+const { name, level, time, space } = Astro.props;
+const LBL = { brute: 'Brute force', better: 'Better', optimal: 'Optimal' } as const;
+---
+<section class="approach">
+	<header>
+		<span class="t">{level && <span class:list={['k', level]}>{LBL[level]}</span>}{name}</span>
+		<span class="cx"><span title="Time">T {time}</span><span title="Space">S {space}</span></span>
+	</header>
+	<div class="body"><slot /></div>
+</section>

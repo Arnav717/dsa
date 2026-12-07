@@ -1,0 +1,177 @@
+---
+title: Longest Substring Without Repeating Characters
+description: Length of the longest substring with all distinct characters. Brute force, set-based sliding window, and the jump-ahead window with last-seen indices.
+lc: 3
+link: https://leetcode.com/problems/longest-substring-without-repeating-characters/
+difficulty: medium
+pattern: Variable sliding window
+tags: [string, sliding-window, hash-map]
+amazon: true
+time: O(n)
+space: O(256)
+sidebar:
+  order: 1
+source: [sliding-window and 2-pointer/Medium/Longest substring without repeating characters.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+import f1 from '../../../../assets/notes/longest-substring-1.png';
+import f2 from '../../../../assets/notes/longest-substring-2.png';
+import f3 from '../../../../assets/notes/longest-substring-3.png';
+
+## Problem
+
+Given a string `s`, return the length of the longest **substring** (contiguous piece) in which no character repeats.
+
+- `0 ≤ n ≤ 5 × 10⁴`; letters, digits, symbols and spaces.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `"abcabcbb"` | `3` | `"abc"` (also `"bca"`, `"cab"`) |
+| `"bbbbb"` | `1` | `"b"` |
+| `"pwwkew"` | `3` | `"wke"`. `"pwke"` is longer but not contiguous: that's a *subsequence* |
+| `"cadbzabcd"` | `5` | `"cadbz"` and `"zabcd"` |
+
+## Intuition
+
+Picture a train of cars `[l … r]` sliding over the string, where every car must hold a different letter.
+
+- Keep adding the next letter at the front (`r++`).
+- If that letter is already on the train, cut cars off the back (`l` moves) until it's gone.
+- The longest the train ever gets is the answer.
+
+> **Hint from my notes:** whenever a problem says *substring* or *subarray* plus *longest / shortest*, think sliding window first.
+
+The trick that makes it O(n): we don't have to cut cars one at a time. If we remember **where each letter was last seen**, we can jump `l` straight to just past the old copy.
+
+## Approaches
+
+<Approach name="Every start, extend until a repeat" level="brute" time="O(n²)" space="O(256)">
+
+For each start `i`, extend `j` while characters are new (a `seen` array of 256 booleans); stop at the first repeat.
+
+```cpp
+int lengthOfLongestSubstring(string s) {
+    int n = s.size(), best = 0;
+    for (int i = 0; i < n; i++) {
+        vector<bool> seen(256, false);
+        for (int j = i; j < n; j++) {
+            if (seen[(unsigned char)s[j]]) break;   // repeat: stop extending
+            seen[(unsigned char)s[j]] = true;
+            best = max(best, j - i + 1);
+        }
+    }
+    return best;
+}
+```
+
+(Generating every substring and checking each one would be O(n³). Breaking at the first repeat brings it to O(n²).)
+
+</Approach>
+
+<Approach name="Sliding window with a set" level="better" time="O(n)" space="O(256)">
+
+Keep the window's characters in a set. When `s[r]` is already inside, remove `s[l]` and move `l` until it's gone.
+
+```cpp
+int lengthOfLongestSubstring(string s) {
+    unordered_set<char> inWin;
+    int l = 0, best = 0;
+    for (int r = 0; r < s.size(); r++) {
+        while (inWin.count(s[r])) {   // shrink until s[r] is gone
+            inWin.erase(s[l]);
+            l++;
+        }
+        inWin.insert(s[r]);
+        best = max(best, r - l + 1);
+    }
+    return best;
+}
+```
+
+**Why O(n):** `l` and `r` each move forward at most n times, so the inner `while` runs n times **in total**, not per `r`. Worst case is 2n steps.
+
+</Approach>
+
+<Approach name="Jump l using last-seen index" level="optimal" time="O(n)" space="O(256)">
+
+Store `last[c]` = latest index of character `c`. When `s[r]` was last seen **inside the window** (`last[s[r]] ≥ l`), jump `l = last[s[r]] + 1` in one move.
+
+```cpp
+int lengthOfLongestSubstring(string s) {
+    vector<int> last(256, -1);   // last index of each char
+    int l = 0, best = 0;
+    for (int r = 0; r < s.size(); r++) {
+        if (last[s[r]] >= l)        // repeat inside the window
+            l = last[s[r]] + 1;     // jump past it
+        last[s[r]] = r;
+        best = max(best, r - l + 1);
+    }
+    return best;
+}
+```
+
+**Why the `≥ l` check:** the old copy might be to the **left** of the window already (thrown away earlier). Example `"abba"`: at the last `a`, `last['a'] = 0` but `l = 2`. Without the check, `l` would jump **backwards** to 1 and the window `"bba"` would contain a repeat.
+
+**Why O(n):** one pass, O(1) work per character. Exactly n steps (vs up to 2n for the set version).
+
+</Approach>
+
+## Visualize it
+
+Purple = current window, red = the old copy that causes a repeat. Try `abba` to see why the `≥ l` check matters.
+
+<Stepper client:visible trace="longest-substring" />
+
+## Dry run
+
+`s = "abcabcbb"`
+
+| r | s[r] | last[s[r]] | inside window? | l | window | best |
+|---|---|---|---|---|---|---|
+| 0 | a | −1 | no | 0 | a | 1 |
+| 1 | b | −1 | no | 0 | ab | 2 |
+| 2 | c | −1 | no | 0 | abc | **3** |
+| 3 | a | 0 | 0 ≥ 0 yes | 1 | bca | 3 |
+| 4 | b | 1 | 1 ≥ 1 yes | 2 | cab | 3 |
+| 5 | c | 2 | 2 ≥ 2 yes | 3 | abc | 3 |
+| 6 | b | 4 | 4 ≥ 3 yes | 5 | cb | 3 |
+| 7 | b | 6 | 6 ≥ 5 yes | 7 | b | 3 |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every start | O(n²) | O(256) |
+| Window + set | O(n) (≤ 2n steps) | O(256) |
+| **Window + last index** | **O(n)** (n steps) | **O(256)** |
+
+Space is O(256) = O(1): the table size depends on the alphabet, not on n.
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+`int hash[256] = {-1};` does **not** fill the array with −1. It sets `hash[0] = -1` and **every other entry to 0**. Then an unseen letter looks like it was "last seen at index 0", and `"ab"` returns **1** instead of 2. Use `vector<int> last(256, -1);` or `fill(begin(hash), end(hash), -1);`.
+:::
+
+- **Empty string** → 0. The loop doesn't run.
+- **Spaces and symbols** count as characters: `" "` → 1. That's why the table is 256, not 26.
+- **Forgetting `last[s[r]] ≥ l`** → `l` can move backwards (`"abba"` gives 3 instead of 2).
+- **Subsequence vs substring:** `"pwke"` isn't valid for `"pwwkew"`; the window must be contiguous.
+
+## Related
+
+- [Longest Repeating Character Replacement](https://leetcode.com/problems/longest-repeating-character-replacement/): window valid while `len − maxFreq ≤ k`
+- [Fruit Into Baskets](https://leetcode.com/problems/fruit-into-baskets/): window with at most 2 distinct
+- [Longest Substring with At Most K Distinct Characters](https://leetcode.com/problems/longest-substring-with-at-most-k-distinct-characters/): the general form; my notes solve LC 3 the same way with a frequency map
+- [Minimum Window Substring](https://leetcode.com/problems/minimum-window-substring/): shortest window instead of longest
+
+<NoteFigs figs={[
+  { src: f1, caption: 'S = "cadbzabcd": the map stores (char, index); a moves from 1 to 5 when seen again.' },
+  { src: f2, caption: 'maxLen growing 0 → 1 → 2 → 3 → 4 → 5 on the same string.' },
+  { src: f3, caption: 'Alternative: frequency map, shrink from low while the window is invalid, k = high − low + 1.' },
+]} />

@@ -1,0 +1,184 @@
+---
+title: Rotting Oranges
+description: Minutes until every orange is rotten when rot spreads to neighbours each minute. Multi-source BFS, level by level.
+lc: 994
+link: https://leetcode.com/problems/rotting-oranges/
+gfg: https://www.geeksforgeeks.org/minimum-time-required-so-that-all-oranges-become-rotten/
+difficulty: medium
+pattern: Multi-source BFS
+tags: [graph, bfs, grid, multi-source-bfs]
+amazon: true
+time: O(n · m)
+space: O(n · m)
+sidebar:
+  order: 2
+source: [Graph/Rotten oranges.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+A grid has three kinds of cells:
+
+- `0` empty
+- `1` fresh orange
+- `2` rotten orange
+
+Every minute, each rotten orange rots the fresh oranges **directly up, down, left and right** of it. Return the minimum minutes until no fresh orange is left, or `-1` if some fresh orange can never be reached.
+
+- `1 ≤ n, m ≤ 10`
+
+## Examples
+
+![Example grid: rot spreading over 4 minutes](https://assets.leetcode.com/uploads/2019/02/16/oranges.png)
+
+| Input | Output | Why |
+|---|---|---|
+| `[[2,1,1],[1,1,0],[0,1,1]]` | `4` | the bottom-right orange is 4 steps from the rotten one |
+| `[[2,1,1],[0,1,1],[1,0,1]]` | `-1` | the orange at (2,0) is walled off by empty cells |
+| `[[0,2]]` | `0` | no fresh oranges at the start |
+
+## Intuition
+
+Think of drops of ink falling on paper at the same moment: each drop spreads one cell per minute, **all at the same time**. The question is how long until the ink covers everything.
+
+"Spreads one step per minute, from several places at once" is **BFS started from all sources together** (multi-source BFS):
+
+1. Put **every** rotten orange in the queue at the start. They are all "minute 0".
+2. Process the queue **one level at a time**. One level = everything that rotted in the same minute.
+3. Each level that rots something = one more minute.
+
+Why not DFS? DFS runs one orange's spread all the way before starting another's. It can't express "at the same time", so it gives the wrong minute count unless you add extra bookkeeping.
+
+## Approaches
+
+<Approach name="Simulate minute by minute" level="brute" time="O((n·m)²)" space="O(n·m)">
+
+Each minute, scan the whole grid; every rotten orange rots its fresh neighbours in a **copy** of the grid (so oranges rotted this minute don't spread again in the same minute). Stop when nothing changes.
+
+```cpp
+int orangesRotting(vector<vector<int>>& grid) {
+    int n = grid.size(), m = grid[0].size(), minutes = 0;
+    int dr[4] = {-1, 1, 0, 0}, dc[4] = {0, 0, -1, 1};
+    while (true) {
+        vector<vector<int>> next = grid;
+        bool changed = false;
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < m; j++) {
+                if (grid[i][j] != 2) continue;
+                for (int k = 0; k < 4; k++) {
+                    int r = i + dr[k], c = j + dc[k];
+                    if (r >= 0 && r < n && c >= 0 && c < m && grid[r][c] == 1) {
+                        next[r][c] = 2;
+                        changed = true;
+                    }
+                }
+            }
+        if (!changed) break;
+        grid = next;
+        minutes++;
+    }
+    for (auto& row : grid)
+        for (int v : row)
+            if (v == 1) return -1;
+    return minutes;
+}
+```
+
+**Why slow:** up to n·m minutes (a long snake-shaped path), each scanning n·m cells. Fine for 10×10, but it re-checks oranges that have been rotten for ages.
+
+</Approach>
+
+<Approach name="Multi-source BFS, level by level" level="optimal" time="O(n·m)" space="O(n·m)">
+
+Only the oranges that **just** rotted can spread next minute, so keep exactly those in a queue.
+
+```cpp
+int orangesRotting(vector<vector<int>>& grid) {
+    int n = grid.size(), m = grid[0].size();
+    queue<pair<int,int>> q;
+    int fresh = 0;
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < m; j++) {
+            if (grid[i][j] == 2) q.push({i, j});
+            else if (grid[i][j] == 1) fresh++;
+        }
+    int dr[4] = {-1, 1, 0, 0}, dc[4] = {0, 0, -1, 1};
+    int minutes = 0;
+    while (!q.empty() && fresh > 0) {
+        minutes++;
+        int size = q.size();          // one BFS level = one minute
+        while (size--) {
+            auto [r, c] = q.front(); q.pop();
+            for (int k = 0; k < 4; k++) {
+                int nr = r + dr[k], nc = c + dc[k];
+                if (nr < 0 || nr >= n || nc < 0 || nc >= m) continue;
+                if (grid[nr][nc] != 1) continue;
+                grid[nr][nc] = 2;     // rot it now so nobody adds it twice
+                fresh--;
+                q.push({nr, nc});
+            }
+        }
+    }
+    return fresh == 0 ? minutes : -1;
+}
+```
+
+**Why O(n·m):** each cell enters the queue at most once and checks 4 neighbours.
+**Why count `fresh`:** at the end, `fresh > 0` means some orange was unreachable → `-1`. No second scan needed. And `while (... && fresh > 0)` stops before counting an extra empty minute after the last orange rots.
+
+</Approach>
+
+### The `dr[]` / `dc[]` trick
+
+Instead of four `if` blocks for up / down / left / right, store the row and column change of each direction and loop over them:
+
+| k | dr[k] | dc[k] | direction | neighbour of (r, c) |
+|---|---|---|---|---|
+| 0 | −1 | 0 | up | (r−1, c) |
+| 1 | +1 | 0 | down | (r+1, c) |
+| 2 | 0 | −1 | left | (r, c−1) |
+| 3 | 0 | +1 | right | (r, c+1) |
+
+Only one of the two is non-zero each time, so the move is exactly one cell in one direction. You still need the bounds check.
+
+## Visualize it
+
+Red outline = orange being processed. Light red = rotted during the current minute (joins the next level). Try your own grid.
+
+<Stepper client:visible trace="rotten-oranges" />
+
+## Dry run
+
+`[[2,1,1],[1,1,0],[0,1,1]]`, fresh = 6
+
+| minute | queue at start of minute | newly rotten | fresh after |
+|---|---|---|---|
+| 1 | (0,0) | (1,0), (0,1) | 4 |
+| 2 | (1,0), (0,1) | (1,1), (0,2) | 2 |
+| 3 | (1,1), (0,2) | (2,1) | 1 |
+| 4 | (2,1) | (2,2) | **0** → answer 4 |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Minute-by-minute simulation | O((n·m)²) | O(n·m) |
+| **Multi-source BFS** | **O(n·m)** | **O(n·m)** queue |
+
+## Edge cases & mistakes
+
+- **No fresh oranges at the start:** answer is `0`, not `-1`. The loop never runs.
+- **Fresh oranges but no rotten ones:** queue is empty, `fresh > 0` → `-1`.
+- **Marking rotten when popping instead of when pushing:** the same orange can be pushed twice by two neighbours. Mark it the moment you push.
+- **Counting minutes per pop instead of per level:** you need the `size = q.size()` loop so a whole minute is processed together.
+- **Off by one at the end:** without `&& fresh > 0` in the loop condition, the last level (which rots nothing) adds an extra minute.
+
+## Related
+
+- [01 Matrix](https://leetcode.com/problems/01-matrix/): multi-source BFS from all 0s
+- [Walls and Gates](https://leetcode.com/problems/walls-and-gates/): same, from all gates
+- [Number of Islands](https://leetcode.com/problems/number-of-islands/): grid BFS/DFS, one source at a time
+- [As Far from Land as Possible](https://leetcode.com/problems/as-far-from-land-as-possible/)

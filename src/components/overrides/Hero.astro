@@ -1,0 +1,78 @@
+---
+import { getCollection } from 'astro:content';
+import { TOPICS } from '../../data/topics.mjs';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+const problems = (await getCollection('docs')).filter((e) => e.data.difficulty);
+const heights = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1];
+// water above each bar for the classic example (trapping rain water)
+const water = heights.map((h, i) => {
+	const l = Math.max(...heights.slice(0, i + 1));
+	const r = Math.max(...heights.slice(i));
+	return Math.min(l, r) - h;
+});
+const W = 30, U = 26, base = 170;
+---
+
+<section class="hero not-content">
+	<div class="copy">
+		<h1 id="_top" data-page-title set:html={title} />
+		{tagline && <p class="tagline" set:html={tagline} />}
+		{actions.length > 0 && (
+			<div class="actions">
+				{actions.map(({ link, text, variant }) => (
+					<a class:list={['btn', variant === 'minimal' || variant === 'secondary' ? 'secondary' : 'primary']} href={link}>{text}</a>
+				))}
+			</div>
+		)}
+		<p class="stats">
+			<span>{problems.length} problems</span>
+			<span>{TOPICS.length} topics</span>
+			<span>C++ · every approach · dry runs</span>
+		</p>
+	</div>
+	<div class="diagram" aria-hidden="true">
+		<svg viewBox="0 0 380 210" role="presentation">
+			{heights.map((h, i) => (
+				<g>
+					{water[i] > 0 && (
+						<rect class="water" x={10 + i * W} y={base - (h + water[i]) * U} width={W - 4} height={water[i] * U} style={`animation-delay:${i * 0.12}s`} />
+					)}
+					<rect class="bar" x={10 + i * W} y={base - h * U} width={W - 4} height={h * U} />
+					<text x={10 + i * W + (W - 4) / 2} y={base + 16}>{h}</text>
+				</g>
+			))}
+			<line x1="6" x2="370" y1={base} y2={base} class="axis" />
+			<text class="note" x="10" y="204">height = [0,1,0,2,1,0,1,3,2,1,2,1]</text>
+			<text class="note" x="370" y="204" text-anchor="end">water = 6</text>
+		</svg>
+	</div>
+</section>
+
+<style>
+	.hero { display: grid; grid-template-columns: 1fr; border: 1px solid var(--sd-line); border-radius: 12px; overflow: hidden; margin-top: 1rem; }
+	.copy { padding: 2.5rem 1.5rem; }
+	h1 { margin: 0; font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem); font-weight: 600; line-height: 1.05; letter-spacing: -0.045em; color: var(--sd-white); max-width: 14ch; }
+	.tagline { margin: 1.25rem 0 0; max-width: 34rem; font-size: 1.0625rem; line-height: 1.6; color: var(--sd-dim); }
+	.actions { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: 2rem; }
+	.btn { display: inline-flex; align-items: center; height: 2.5rem; padding: 0 1rem; border-radius: 6px; border: 1px solid var(--sd-line-strong); font-size: 0.875rem; font-weight: 500; text-decoration: none; color: var(--sd-white); background: var(--sd-bg); transition: background-color 0.15s var(--sd-ease); }
+	.btn:hover { background: var(--sd-panel-2); }
+	.btn.primary { background: var(--sd-white); border-color: var(--sd-white); color: var(--sd-bg); }
+	.btn.primary:hover { background: #cfcfcf; }
+	.stats { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 2rem 0 0; font-size: 0.8125rem; color: var(--sd-faint); }
+	.diagram { display: flex; align-items: center; justify-content: center; padding: 2rem 1.5rem; border-top: 1px solid var(--sd-line); background-color: var(--sd-panel); background-image: radial-gradient(circle, #222 1px, transparent 1px); background-size: 16px 16px; }
+	svg { width: 100%; max-width: 420px; height: auto; }
+	.bar { fill: #2a2a2a; stroke: #4d4d4d; }
+	.water { fill: #52a8ff33; stroke: #52a8ff; stroke-width: 1; transform-box: fill-box; transform-origin: bottom; animation: fill 4s var(--sd-ease) infinite; }
+	text { fill: var(--sd-faint); font: 11px var(--sl-font-mono); text-anchor: middle; }
+	.note { text-anchor: start; }
+	.axis { stroke: var(--sd-line-strong); }
+	@keyframes fill { 0%, 10% { transform: scaleY(0); } 40%, 85% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
+	@media (prefers-reduced-motion: reduce) { .water { animation: none; } }
+	@media (min-width: 60rem) {
+		.hero { grid-template-columns: 1.1fr 1fr; }
+		.copy { padding: 3.5rem 3rem; }
+		.diagram { border-top: 0; border-left: 1px solid var(--sd-line); }
+	}
+</style>

@@ -1,0 +1,162 @@
+---
+title: Koko Eating Bananas
+description: Find the slowest eating speed that finishes all piles within h hours. Linear search over speeds, then binary search on the answer.
+lc: 875
+link: https://leetcode.com/problems/koko-eating-bananas/
+difficulty: medium
+pattern: Binary search on answer
+tags: [binary-search, binary-search-on-answer]
+amazon: true
+time: O(n log M)
+space: O(1)
+sidebar:
+  order: 1
+source: [Binary Search/Answers/Koko Eating Bananas.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+There are `n` piles of bananas; pile `i` has `piles[i]`. Koko picks a speed `k` (bananas per hour). Every hour she chooses one pile and eats `k` bananas from it; if the pile has fewer than `k`, she finishes that pile and **waits out the rest of the hour**.
+
+Return the **smallest** `k` that lets her finish all piles within `h` hours.
+
+- `1 ≤ n ≤ 10⁴`, `n ≤ h ≤ 10⁹`, `1 ≤ piles[i] ≤ 10⁹`
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `piles = [3,6,7,11], h = 8` | `4` | at 4/hr: 1 + 2 + 2 + 3 = 8 hours ✓; at 3/hr: 1 + 2 + 3 + 4 = 10 ✗ |
+| `piles = [30,11,23,4,20], h = 5` | `30` | 5 piles, 5 hours: one pile per hour, so `k` = biggest pile |
+| `piles = [30,11,23,4,20], h = 6` | `23` | |
+
+## Intuition
+
+Each pile takes `⌈pile / k⌉` hours. Total hours at speed `k`:
+
+> **hours(k) = Σ ⌈piles[i] / k⌉**
+
+Now the key observation: **the faster she eats, the fewer hours she needs.** `hours(k)` only goes down as `k` goes up. So if you list every speed and mark ✗ (too slow) or ✓ (fits in h):
+
+```text
+speed: 1  2  3  4  5  6  ... 11
+       ✗  ✗  ✗  ✓  ✓  ✓  ...  ✓
+                ↑ first ✓ = answer
+```
+
+It's always a block of ✗ followed by a block of ✓. "Find the first ✓ in a sorted yes/no list" is exactly what binary search does. We aren't searching the array; we're searching **the range of possible answers**. That's the *binary search on answer* pattern.
+
+**Range of answers:** at least 1, and the biggest pile `max(piles)` always works (one pile per hour, and `h ≥ n`). Going faster than that never helps.
+
+## Approaches
+
+<Approach name="Try every speed from 1 up" level="brute" time="O(n · M)" space="O(1)">
+
+`M` = biggest pile. Return the first speed whose hours fit.
+
+```cpp
+long long hoursAt(vector<int>& piles, int k) {
+    long long h = 0;
+    for (int p : piles) h += p / k + (p % k != 0);   // ceil(p / k)
+    return h;
+}
+int minEatingSpeed(vector<int>& piles, int h) {
+    int mx = *max_element(piles.begin(), piles.end());
+    for (int k = 1; k <= mx; k++)
+        if (hoursAt(piles, k) <= h) return k;
+    return mx;
+}
+```
+
+**Why too slow:** M can be 10⁹ and each check costs n = 10⁴ → 10¹³ operations.
+
+</Approach>
+
+<Approach name="Binary search on the speed" level="optimal" time="O(n log M)" space="O(1)">
+
+Search `k` in `[1, max(piles)]`:
+
+- `hours(mid) ≤ h` → `mid` works. Save it, then look for something **slower**: `hi = mid − 1`.
+- otherwise `mid` is too slow, and so is everything below it: `lo = mid + 1`.
+
+```cpp
+long long hoursAt(vector<int>& piles, int k) {
+    long long h = 0;
+    for (int p : piles) h += p / k + (p % k != 0);   // ceil(p / k)
+    return h;
+}
+int minEatingSpeed(vector<int>& piles, int h) {
+    int lo = 1, hi = *max_element(piles.begin(), piles.end());
+    int ans = hi;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (hoursAt(piles, mid) <= h) {
+            ans = mid;      // mid works, try slower
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;   // too slow, eat faster
+        }
+    }
+    return ans;
+}
+```
+
+**Why O(n log M):** about log₂(10⁹) ≈ 30 rounds, each computes hours in O(n). 30 × 10⁴ = 3 × 10⁵ operations.
+
+</Approach>
+
+## Visualize it
+
+Top row = every candidate speed. Purple = still in the search range, grey = thrown away. Bottom row = hours each pile takes at speed `mid`.
+
+<Stepper client:visible trace="koko" />
+
+## Dry run
+
+`piles = [3, 6, 7, 11]`, `h = 8`
+
+| lo | hi | mid | hours at mid | fits? | ans | next |
+|---|---|---|---|---|---|---|
+| 1 | 11 | 6 | 1+1+2+2 = 6 | ✓ | 6 | hi = 5 |
+| 1 | 5 | 3 | 1+2+3+4 = 10 | ✗ | 6 | lo = 4 |
+| 4 | 5 | 4 | 1+2+2+3 = 8 | ✓ | 4 | hi = 3 |
+| 4 | 3 | | loop ends | | **4** | |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Linear over speeds | O(n · M) | O(1) |
+| **Binary search on answer** | **O(n log M)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Integer overflow in `ceil`:** `(p + k - 1) / k` overflows `int` when `p` and `k` are near 10⁹ (sum > 2.1 × 10⁹). Use `p / k + (p % k != 0)`, or cast to `long long`.
+- **Total hours overflow:** 10⁴ piles × 10⁹ hours each = 10¹³. Keep `hours` in `long long`.
+- **Floating `ceil(double(p) / k)`** (what my original note used) works here, but floats are a habit to avoid: precision breaks for big values in other problems.
+- **`hi = sum(piles)`** also works but is a bigger range; `max(piles)` is the tight bound.
+- **`h == n`:** answer is `max(piles)`; the search finds it naturally.
+
+## The template (reuse it)
+
+Every *binary search on answer* problem is this shape. Only `feasible()` and the range change.
+
+```cpp
+int lo = smallestPossible, hi = largestPossible, ans = hi;
+while (lo <= hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (feasible(mid)) { ans = mid; hi = mid - 1; }   // minimise: try smaller
+    else lo = mid + 1;
+}
+return ans;
+```
+
+## Related
+
+- [Minimum Days to Make M Bouquets](https://leetcode.com/problems/minimum-number-of-days-to-make-m-bouquets/): feasible(day) = enough adjacent bloomed flowers
+- [Capacity to Ship Packages Within D Days](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/): feasible(cap) = days needed ≤ D
+- [Find the Smallest Divisor Given a Threshold](https://leetcode.com/problems/find-the-smallest-divisor-given-a-threshold/): almost the same code
+- [Magnetic Force Between Two Balls](https://leetcode.com/problems/magnetic-force-between-two-balls/): *maximise* version (flip which side you keep)
