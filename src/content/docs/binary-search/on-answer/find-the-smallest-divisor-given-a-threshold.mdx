@@ -1,0 +1,139 @@
+---
+title: Find the Smallest Divisor Given a Threshold
+description: Find the smallest divisor that keeps the sum of rounded-up quotients within a threshold. Linear search over divisors, then binary search on the answer.
+lc: 1283
+link: https://leetcode.com/problems/find-the-smallest-divisor-given-a-threshold/
+difficulty: medium
+pattern: Binary search on answer
+tags: [array, binary-search, binary-search-on-answer]
+time: O(n log M)
+space: O(1)
+sidebar:
+  order: 4
+source: [Binary Search/Answers/Find the Smallest Divisor Given a Threshold.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+You get an array `nums` and a number `threshold`. Pick a positive integer `d`, divide every element by `d` and **round each result up** (`7 / 3` becomes `3`, `10 / 2` stays `5`). Add the rounded results.
+
+Return the **smallest** `d` whose sum is at most `threshold`.
+
+- `1 ≤ n ≤ 5 · 10⁴`, `1 ≤ nums[i] ≤ 10⁶`
+- `n ≤ threshold ≤ 10⁶`, so an answer always exists
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `nums = [1,2,5,9], threshold = 6` | `5` | d = 5: 1 + 1 + 1 + 2 = 5 ✓; d = 4: 1 + 1 + 2 + 3 = 7 ✗ |
+| `nums = [44,22,33,11,1], threshold = 5` | `44` | 5 numbers, sum 5: every term must be 1, so `d` must reach the biggest number |
+| `nums = [21212,10101,12121], threshold = 1000000` | `1` | even dividing by 1 the sum (43434) is small enough |
+
+## Intuition
+
+This is [Koko Eating Bananas](/binary-search/on-answer/koko-eating-bananas/) with new names. Each number is a pile, `d` is the eating speed, the rounded-up quotient is the hours that pile takes, and `threshold` is the hours available.
+
+> **sum(d) = Σ ⌈nums[i] / d⌉**
+
+**A bigger divisor never makes the sum bigger.** Each term `⌈x / d⌉` can only stay the same or drop as `d` grows. So over all divisors the answers look like ✗ ✗ ✗ ✓ ✓ ✓, and we want the first ✓.
+
+**Range of answers:** `d = 1` is the smallest possible. `d = max(nums)` always works: every term becomes 1, the sum is `n`, and `threshold ≥ n`. Dividing by anything larger changes nothing.
+
+The search loop is the same template as in Koko; only the feasibility check changes.
+
+## Approaches
+
+<Approach name="Try every divisor from 1 up" level="brute" time="O(n · M)" space="O(1)">
+
+`M` = the biggest number. Compute the sum for `d = 1, 2, 3, …` and return the first one that fits.
+
+```cpp
+long long sumAt(vector<int>& nums, int d) {
+    long long s = 0;                       // n * max = 5 * 10^10 at d = 1: needs long long
+    for (int x : nums) s += x / d + (x % d != 0);   // ceil(x / d), no floats
+    return s;
+}
+int brute(vector<int>& nums, int threshold) {
+    int mx = *max_element(nums.begin(), nums.end());
+    for (int d = 1; d <= mx; d++)
+        if (sumAt(nums, d) <= threshold) return d;
+    return mx;
+}
+```
+
+**Why too slow:** `M` up to 10⁶ divisors × `n` up to 5 · 10⁴ terms = 5 · 10¹⁰ operations in the worst case.
+
+</Approach>
+
+<Approach name="Binary search on the divisor" level="optimal" time="O(n log M)" space="O(1)">
+
+Search `d` in `[1, max(nums)]`:
+
+- `sum(mid) ≤ threshold` → `mid` works. Save it and look for a **smaller** divisor: `hi = mid − 1`.
+- otherwise the sum is too big, and every smaller divisor gives an even bigger sum: `lo = mid + 1`.
+
+```cpp
+long long sumAt(vector<int>& nums, int d) {
+    long long s = 0;                       // n * max = 5 * 10^10 at d = 1: needs long long
+    for (int x : nums) s += x / d + (x % d != 0);   // ceil(x / d), no floats
+    return s;
+}
+int smallestDivisor(vector<int>& nums, int threshold) {
+    int lo = 1, hi = *max_element(nums.begin(), nums.end());
+    int ans = hi;                          // d = max always works: every term is 1
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (sumAt(nums, mid) <= threshold) {
+            ans = mid;                     // fits, try a smaller divisor
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;                  // sum too big, divide by more
+        }
+    }
+    return ans;
+}
+```
+
+**Why O(n log M):** log₂(10⁶) ≈ 20 rounds, each sums `n` terms. 20 × 5 · 10⁴ = 10⁶ operations.
+
+</Approach>
+
+## Dry run
+
+`nums = [1, 2, 5, 9]`, `threshold = 6`
+
+| lo | hi | mid | sum at mid | fits? | ans | next |
+|---|---|---|---|---|---|---|
+| 1 | 9 | 5 | 1+1+1+2 = 5 | ✓ | 5 | hi = 4 |
+| 1 | 4 | 2 | 1+1+3+5 = 10 | ✗ | 5 | lo = 3 |
+| 3 | 4 | 3 | 1+1+2+3 = 7 | ✗ | 5 | lo = 4 |
+| 4 | 4 | 4 | 1+1+2+3 = 7 | ✗ | 5 | lo = 5 |
+| 5 | 4 | | loop ends | | **5** | |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Linear over divisors | O(n · M) | O(1) |
+| **Binary search on answer** | **O(n log M)** | **O(1)** |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+Both versions in my note kept the sum in an `int`. At `d = 1` the sum is the plain total of `nums`, up to 5 · 10⁴ × 10⁶ = 5 · 10¹⁰, which overflows `int`. The wrapped value can come out small or negative, pass the `≤ threshold` check, and return a divisor that is too small. Keep the sum in `long long` (or stop adding once it passes `threshold`).
+:::
+
+- **Rounding up without floats:** `ceil((double)x / d)` works here, but `x / d + (x % d != 0)` stays in integers and avoids precision surprises. `(x + d - 1) / d` is also fine for these limits (`x + d` ≤ 2 · 10⁶).
+- **Rounding down by mistake:** plain `x / d` gives a smaller sum and too small an answer. The problem says round up.
+- **`threshold == n`:** every term must be 1, so the answer is `max(nums)`. The search finds it because `ans` starts at `hi`.
+- **Upper bound:** `max(nums)` is enough. A bigger `hi` (like 10⁶) still works, only a few more rounds.
+
+## Related
+
+- [Koko Eating Bananas](/binary-search/on-answer/koko-eating-bananas/): the same check under another story, with the reusable template
+- [Minimum Number of Days to Make m Bouquets](/binary-search/on-answer/minimum-number-of-days-to-make-m-bouquets/): feasible(day) = enough runs of bloomed flowers
+- [Capacity To Ship Packages Within D Days](/binary-search/on-answer/capacity-to-ship-packages-within-d-days/): feasible(cap) = days needed ≤ D
+- [Magnetic Force Between Two Balls](/binary-search/on-answer/magnetic-force-between-two-balls/): the *maximise* version

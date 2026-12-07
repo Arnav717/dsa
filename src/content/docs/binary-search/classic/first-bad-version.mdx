@@ -1,0 +1,122 @@
+---
+title: First Bad Version
+description: Find the first bad version with as few API calls as possible. Linear scan, then binary search with lo < hi and hi = mid that converges on the answer.
+lc: 278
+link: https://leetcode.com/problems/first-bad-version/
+difficulty: easy
+pattern: Binary search (first true, lo < hi)
+tags: [binary-search, interactive]
+time: O(log n)
+space: O(1)
+sidebar:
+  order: 6
+source: [Binary Search/1-D Array/First Bad Version.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Versions `1, 2, …, n` of a product were built one after another. At some point a bug slipped in, and **every version from that one on is bad**. You can ask an API `isBadVersion(v)`, which returns `true` if version `v` is bad. Return the first bad version, calling the API as few times as possible.
+
+- `1 ≤ bad ≤ n ≤ 2³¹ − 1` (so at least one version is bad, and `n` can be as big as `INT_MAX`).
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `n = 5, bad = 4` | `4` | `isBadVersion(3)` is false, `isBadVersion(4)` is true |
+| `n = 1, bad = 1` | `1` | the only version is bad |
+| `n = 8, bad = 6` | `6` | versions 6, 7, 8 are bad |
+
+## Intuition
+
+Think of `git bisect`. You know an old commit was fine and today's is broken. You don't test every commit; you test the one in the middle. If it is broken, the culprit is that commit or earlier. If it works, the culprit is later. Each test cuts the suspects in half.
+
+Write `isBadVersion(v)` under each version and you get good-then-bad:
+
+```text
+version:  1  2  3  4  5  6  7  8
+bad?:     F  F  F  F  F  T  T  T
+                         ↑ first true = answer
+```
+
+> **Keep the answer inside `[lo, hi]` at all times.** A bad `mid` could itself be the answer, so `hi = mid` (keep it). A good `mid` cannot be, so `lo = mid + 1`. When `lo == hi`, one version is left, and it is the answer.
+
+This is the second common binary search style. The first one (`lo <= hi`, `ans` variable, `mid ± 1`) also works here. This one needs no `ans`, because the range itself shrinks onto the answer.
+
+## Approaches
+
+<Approach name="Check every version" level="brute" time="O(n)" space="O(1)">
+
+Ask about version 1, 2, 3, … and return the first bad one.
+
+```cpp
+int firstBadVersion(int n) {
+    for (int v = 1; v <= n; v++)
+        if (isBadVersion(v)) return v;
+    return n;
+}
+```
+
+**Why too slow:** with `n` near 2³¹ and the bad version at the end, that is about 2 billion API calls.
+
+</Approach>
+
+<Approach name="Binary search, lo < hi" level="optimal" time="O(log n)" space="O(1)">
+
+```cpp
+int firstBadVersion(int n) {
+    int lo = 1, hi = n;                 // the answer is always somewhere in [lo, hi]
+    while (lo < hi) {                   // stop when one version is left
+        int mid = lo + (hi - lo) / 2;   // (lo + hi) overflows when n is near 2^31
+        if (isBadVersion(mid))
+            hi = mid;                   // mid is bad: answer is mid or earlier, keep mid
+        else
+            lo = mid + 1;               // mid is good: answer is after mid
+    }
+    return lo;                          // lo == hi: the first bad version
+}
+```
+
+**Why it stops:** while `lo < hi`, `mid` is strictly less than `hi` (the division rounds down), so `hi = mid` always shrinks the range, and `lo = mid + 1` does too.
+
+**Why O(log n):** the range halves every call. For `n = 2³¹ − 1` that is at most 31 API calls.
+
+</Approach>
+
+## Dry run
+
+`n = 8`, first bad = `6`
+
+| lo | hi | mid | isBadVersion(mid) | next |
+|---|---|---|---|---|
+| 1 | 8 | 4 | false | lo = 5 |
+| 5 | 8 | 6 | true | hi = 6 |
+| 5 | 6 | 5 | false | lo = 6 |
+| 6 | 6 | | lo == hi, stop | return **6** |
+
+Three API calls instead of six.
+
+## Complexity summary
+
+| Approach | Time (API calls) | Space |
+|---|---|---|
+| Check every version | O(n) | O(1) |
+| **Binary search** | **O(log n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **`mid = (lo + hi) / 2` overflows.** With `lo` and `hi` both near `INT_MAX`, their sum does not fit in an `int`, becomes negative, and the search breaks. This is the problem that makes `lo + (hi - lo) / 2` necessary.
+- **`hi = mid - 1` after a bad `mid`** can throw away the answer: `mid` itself might be the first bad one.
+- **`while (lo <= hi)` with `hi = mid`** loops forever when `lo == hi` and that version is bad (`mid` stays the same). `hi = mid` goes with `lo < hi`; `hi = mid - 1` goes with `lo <= hi`.
+- **`mid` rounding up** (`lo + (hi - lo + 1) / 2`) with `hi = mid` also loops forever when `hi = lo + 1`. Round down when the update is `hi = mid`.
+- **`n = 1`:** the loop never runs and returns 1, which is correct because a bad version always exists.
+
+## Related
+
+- [Binary Search](/binary-search/classic/binary-search/): the `lo <= hi` style
+- [Lower Bound and Upper Bound](/binary-search/classic/lower-bound-and-upper-bound/): the same "first true" search on an array
+- [Search Insert Position](/binary-search/classic/search-insert-position/): first index with `nums[i] >= target`
+- [Guess Number Higher or Lower](https://leetcode.com/problems/guess-number-higher-or-lower/): binary search against an API
+- [Koko Eating Bananas](/binary-search/on-answer/koko-eating-bananas/): first true over a range of answers

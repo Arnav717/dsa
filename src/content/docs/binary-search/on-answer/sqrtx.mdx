@@ -1,0 +1,135 @@
+---
+title: Sqrt(x)
+description: Return the integer square root of x (rounded down) without a built-in sqrt. Count up from 0, then binary search on the answer with overflow-safe checks.
+lc: 69
+link: https://leetcode.com/problems/sqrtx/
+difficulty: easy
+pattern: Binary search on answer
+tags: [math, binary-search, binary-search-on-answer]
+time: O(log x)
+space: O(1)
+sidebar:
+  order: 2
+source: [Binary Search/Answers/Find the sqrt of integer.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Given a non-negative integer `x`, return the square root of `x` **rounded down** to an integer. You may not use a built-in power or square-root function (`pow`, `sqrt`, `x ** 0.5`).
+
+- `0 ≤ x ≤ 2³¹ − 1`
+
+In other words: return the largest integer `r` with `r · r ≤ x`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `x = 4` | `2` | 2 · 2 = 4 |
+| `x = 8` | `2` | √8 ≈ 2.83, rounded down; 3 · 3 = 9 > 8 |
+| `x = 0` | `0` | 0 · 0 = 0 |
+| `x = 2147483647` | `46340` | 46340² = 2 147 395 600 ≤ x, 46341² is bigger |
+
+## Intuition
+
+Line up the candidates 1, 2, 3, ... and ask of each one: "is `r · r ≤ x`?" Squares only grow, so the answers form a block of yes followed by a block of no:
+
+```text
+x = 28
+r:        1  2  3  4  5  6  7 ...
+r*r:      1  4  9 16 25 36 49
+r*r <= x  ✓  ✓  ✓  ✓  ✓  ✗  ✗
+                      ↑ last ✓ = answer 5
+```
+
+"Find the last ✓" in a yes/no list that flips once is binary search on the answer, the same shape as [Koko Eating Bananas](/binary-search/on-answer/koko-eating-bananas/), except here we keep the **largest** value that passes.
+
+> **Answer = the largest `r` in `[1, x]` with `r · r ≤ x` (or 0 when `x = 0`).**
+
+## Approaches
+
+<Approach name="Count up from 0" level="brute" time="O(√x)" space="O(1)">
+
+Keep increasing `i` while the next number still squares to at most `x`.
+
+```cpp
+int mySqrt(int x) {
+    long long i = 0;
+    while ((i + 1) * (i + 1) <= x) i++;   // long long: (i+1)^2 can pass INT_MAX
+    return i;
+}
+```
+
+**Why O(√x):** the loop runs `√x` times, about 46 000 for the largest input. That passes here, but the binary search needs only about 31 steps, and the same idea scales to problems where a linear scan does not.
+
+</Approach>
+
+<Approach name="Binary search on the answer" level="optimal" time="O(log x)" space="O(1)">
+
+Search `r` in `[1, x]`:
+
+- `mid · mid ≤ x`: `mid` is a valid answer. Save it and look for a **bigger** one: `lo = mid + 1`.
+- otherwise `mid` is too big, and so is everything above it: `hi = mid - 1`.
+
+```cpp
+int mySqrt(int x) {
+    int lo = 1, hi = x, ans = 0;          // ans = 0 covers x = 0
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;     // (lo + hi) overflows int when x is near 2^31
+        if ((long long)mid * mid <= x) {  // mid * mid in int overflows for mid > 46340
+            ans = mid;                    // mid fits, try bigger
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;                 // mid too big
+        }
+    }
+    return ans;
+}
+```
+
+**Why O(log x):** the range `[1, x]` halves each round, so at most about log₂(2³¹) = 31 rounds.
+
+**Without `ans`:** when the loop ends, `hi` is the last ✓ and `lo` the first ✗, so `return hi;` also works (my note does this). Saving `ans` makes the intent explicit and is the same template as every other "on answer" problem.
+
+</Approach>
+
+## Dry run
+
+`x = 28`
+
+| lo | hi | mid | mid² | ≤ 28? | ans | next |
+|---|---|---|---|---|---|---|
+| 1 | 28 | 14 | 196 | no | 0 | hi = 13 |
+| 1 | 13 | 7 | 49 | no | 0 | hi = 6 |
+| 1 | 6 | 3 | 9 | yes | 3 | lo = 4 |
+| 4 | 6 | 5 | 25 | yes | 5 | lo = 6 |
+| 6 | 6 | 6 | 36 | no | 5 | hi = 5 |
+| 6 | 5 | | loop ends | | **5** | |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Count up | O(√x) | O(1) |
+| **Binary search on answer** | **O(log x)** | **O(1)** |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+The note computes `long long mid = (low + high) / 2;` with `low` and `high` as `int`. The sum `low + high` is evaluated in `int` **before** it is stored in the `long long`, so for `x` near 2³¹ − 1 it overflows (undefined behaviour, in practice a negative `mid`). Write `int mid = lo + (hi - lo) / 2;` and do only the square in `long long`.
+:::
+
+- **`mid * mid` in `int`:** overflows once `mid > 46340`. Cast first: `(long long)mid * mid`. Or compare `mid <= x / mid` (with `mid ≥ 1`), which needs no wider type.
+- **`x = 0`:** the range `[1, 0]` is empty, the loop does not run, and `ans = 0` is returned. Starting `lo` at 0 instead would need `x / mid` to avoid division by zero in the division-style check.
+- **`x = 1`:** returns 1.
+- **`hi = x / 2` is a tighter bound** for `x ≥ 4` (the root of `x` is at most `x / 2`), but then `x = 1` (and 2, 3) need care. `hi = x` is simpler and costs one extra round.
+- **Floating point `(int)sqrt(x)`** is not allowed here, and in other problems it can be off by one for big values because of rounding.
+
+## Related
+
+- [Valid Perfect Square](https://leetcode.com/problems/valid-perfect-square/): same search, return whether `mid * mid == num` is ever hit
+- [Nth Root of a Number](/binary-search/on-answer/nth-root-of-a-number/): the same idea with `mid^n` instead of `mid²`
+- [Koko Eating Bananas](/binary-search/on-answer/koko-eating-bananas/): the template, minimising instead of maximising
+- [Pow(x, n)](https://leetcode.com/problems/powx-n/): computing powers fast

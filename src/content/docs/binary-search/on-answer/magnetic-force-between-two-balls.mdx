@@ -1,0 +1,173 @@
+---
+title: Magnetic Force Between Two Balls
+description: Place m balls in baskets so the smallest gap between any two is as large as possible. Linear search over gaps, then binary search on the answer (maximise version).
+lc: 1552
+link: https://leetcode.com/problems/magnetic-force-between-two-balls/
+difficulty: medium
+pattern: Binary search on answer (maximise)
+tags: [array, binary-search, binary-search-on-answer, sorting, greedy]
+time: O(n log n + n log R)
+space: O(1)
+sidebar:
+  order: 7
+source: [Binary Search/Answers/Magnetic Force Between Two Balls.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+There are `n` baskets on a line; basket `i` sits at `position[i]`. Put `m` balls into `m` different baskets. The force between two balls is the distance between them. Among all pairs, look at the **smallest** distance; place the balls so that this smallest distance is as **large** as possible, and return it.
+
+- `2 ≤ n ≤ 10⁵`, `1 ≤ position[i] ≤ 10⁹`, all positions distinct
+- `2 ≤ m ≤ n`
+- `position` is **not** sorted
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `position = [1,2,3,4,7], m = 3` | `3` | balls at 1, 4, 7: gaps 3 and 3. No placement keeps every gap ≥ 4 |
+| `position = [5,4,3,2,1,1000000000], m = 2` | `999999999` | the two ends: 1 and 10⁹ |
+| `position = [1,2,8,12,17], m = 3` | `7` | balls at 1, 8, 17: gaps 7 and 9 |
+
+## Intuition
+
+Think of seating `m` people on a long bench with fixed seats, during flu season: you want the closest two people to be as far apart as possible.
+
+Asking "what is the best gap?" directly is hard. Asking a yes/no question is easy:
+
+> **canPlace(g): can I seat all m balls so that every neighbouring pair is at least g apart?**
+
+Answer it greedily: sort the positions, put the first ball in the leftmost basket, then walk right and drop a ball in the first basket that is at least `g` past the previous ball. Taking the earliest allowed basket always leaves the most room for the rest, so if this greedy cannot place `m` balls, nothing can.
+
+**The answers flip the other way round from Koko.** A small gap is easy to keep, a big one is hard. If gap `g` works, every smaller gap works too:
+
+```text
+gap:      1  2  3  4  5  6  7  8  9 ...
+possible: ✓  ✓  ✓  ✓  ✓  ✓  ✓  ✗  ✗ ...
+                            ↑ last ✓ = answer
+```
+
+So we want the **last ✓**, not the first.
+
+**Range of answers:** gap 1 always works (positions are distinct and sorted, so any two baskets are at least 1 apart). The largest gap that could ever work is `last − first` (only possible when `m = 2`).
+
+### Flipping the side you keep
+
+Compare with the minimise template from [Koko Eating Bananas](/binary-search/on-answer/koko-eating-bananas/). Only the two moves swap:
+
+| | feasible(mid) is true | feasible(mid) is false |
+|---|---|---|
+| **Minimise** (Koko, ship, divisor, bouquets): first ✓ | `ans = mid; hi = mid - 1;` look left for something smaller | `lo = mid + 1;` |
+| **Maximise** (this problem): last ✓ | `ans = mid; lo = mid + 1;` look right for something bigger | `hi = mid - 1;` |
+
+A ✓ at `mid` in a maximise problem means everything to its left is also ✓ and therefore not better. The only place a better answer can be is to the right, so you throw away the left half.
+
+## Approaches
+
+<Approach name="Try every gap from 1 up" level="brute" time="O(n log n + n · R)" space="O(1)">
+
+`R` = `max(position) − min(position)`. Sort, then try gaps `1, 2, 3, …` and keep the last one that works. Because the pattern is ✓ … ✓ ✗ … ✗, the loop can stop at the first ✗.
+
+```cpp
+bool canPlace(vector<int>& pos, int m, int dist) {
+    int balls = 1, last = pos[0];       // first ball always goes in the first basket
+    for (int i = 1; i < (int)pos.size(); i++) {
+        if (pos[i] - last >= dist) {    // far enough from the previous ball
+            balls++;
+            last = pos[i];
+            if (balls == m) return true;
+        }
+    }
+    return false;
+}
+int brute(vector<int>& position, int m) {
+    sort(position.begin(), position.end());
+    int best = 0;
+    for (int d = 1; d <= position.back() - position[0]; d++) {
+        if (canPlace(position, m, d)) best = d;
+        else break;                     // once a gap fails, every bigger gap fails
+    }
+    return best;
+}
+```
+
+**Why too slow:** the answer itself can be close to 10⁹ (example 2), and each check costs up to `n` = 10⁵.
+
+</Approach>
+
+<Approach name="Binary search on the gap" level="optimal" time="O(n log n + n log R)" space="O(1)">
+
+Sort, then search the gap in `[1, last − first]`:
+
+- `canPlace(mid)` → `mid` works. Save it and try a **bigger** gap: `lo = mid + 1`.
+- otherwise `mid` is too greedy, and so is every bigger gap: `hi = mid − 1`.
+
+```cpp
+bool canPlace(vector<int>& pos, int m, int dist) {
+    int balls = 1, last = pos[0];       // first ball always goes in the first basket
+    for (int i = 1; i < (int)pos.size(); i++) {
+        if (pos[i] - last >= dist) {    // far enough from the previous ball
+            balls++;
+            last = pos[i];
+            if (balls == m) return true;
+        }
+    }
+    return false;
+}
+int maxDistance(vector<int>& position, int m) {
+    sort(position.begin(), position.end());
+    int lo = 1, hi = position.back() - position[0];   // fits in int: at most 10^9 - 1
+    int ans = 1;                        // gap 1 always works (positions are distinct)
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (canPlace(position, m, mid)) {
+            ans = mid;                  // works, try a bigger gap
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;               // too greedy, shrink the gap
+        }
+    }
+    return ans;
+}
+```
+
+**Why O(n log n + n log R):** sorting is `n log n`. Then log₂(10⁹) ≈ 30 rounds, each one greedy pass of `n`.
+
+</Approach>
+
+## Dry run
+
+`position = [1, 2, 8, 12, 17]` (already sorted), `m = 3`. Range: `lo = 1`, `hi = 17 − 1 = 16`.
+
+| lo | hi | mid | balls placed greedily | fits? | ans | next |
+|---|---|---|---|---|---|---|
+| 1 | 16 | 8 | 1, 12 (8 is only 7 from 1; 17 is only 5 from 12) | ✗ | 1 | hi = 7 |
+| 1 | 7 | 4 | 1, 8, 12 | ✓ | 4 | lo = 5 |
+| 5 | 7 | 6 | 1, 8, 17 | ✓ | 6 | lo = 7 |
+| 7 | 7 | 7 | 1, 8, 17 | ✓ | 7 | lo = 8 |
+| 8 | 7 | | loop ends | | **7** | |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Linear over gaps | O(n log n + n · R) | O(1) |
+| **Binary search on answer** | **O(n log n + n log R)** | **O(1)** (plus the sort's stack) |
+
+## Edge cases & mistakes
+
+- **Forgetting to sort:** the input is not sorted (example 2 is in reverse). The greedy walk only makes sense left to right on sorted positions.
+- **Using the minimise moves by habit:** writing `hi = mid - 1` on success finds the *smallest* gap that works, which is always 1. Ask "on success, which side could hold a better answer?" before writing the branch.
+- **`m == 2`:** the answer is `last − first`, which the search reaches because `hi` starts there.
+- **Overflow:** `last − first` ≤ 10⁹ − 1 fits in `int`, and `lo + (hi - lo) / 2` avoids `lo + hi` overflow.
+- **Early exit:** returning as soon as `balls == m` saves time; it does not change the answer.
+
+## Related
+
+- [Koko Eating Bananas](/binary-search/on-answer/koko-eating-bananas/): the minimise template this page flips
+- Aggressive Cows (GFG / Striver sheet): the same problem with cows and stalls
+- [Capacity To Ship Packages Within D Days](/binary-search/on-answer/capacity-to-ship-packages-within-d-days/): minimise version with a greedy check
+- [Minimum Number of Days to Make m Bouquets](/binary-search/on-answer/minimum-number-of-days-to-make-m-bouquets/): minimise version
+- [Find the Smallest Divisor Given a Threshold](/binary-search/on-answer/find-the-smallest-divisor-given-a-threshold/): minimise version

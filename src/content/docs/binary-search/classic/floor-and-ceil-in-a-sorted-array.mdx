@@ -1,0 +1,178 @@
+---
+title: Floor and Ceil in a Sorted Array
+description: Find the largest element at most x (floor) and the smallest element at least x (ceil) in a sorted array. Linear scan, two binary searches with a saved answer, and the STL version.
+link: https://takeuforward.org/practice/dsa/floor-and-ceil-in-sorted-array
+gfg: https://www.geeksforgeeks.org/problems/floor-in-a-sorted-array-1587115620/1
+difficulty: easy
+pattern: Binary search (last true / first true)
+tags: [array, binary-search, lower-bound]
+time: O(log n)
+space: O(1)
+sidebar:
+  order: 4
+source: [Binary Search/1-D Array/Floor and ceil in sorted array.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+You get a sorted array `arr` (duplicates allowed) and a number `x`.
+
+- **Floor of x:** the largest element `<= x`.
+- **Ceil of x:** the smallest element `>= x`.
+
+If one of them does not exist, report `-1` for it. The code below returns **indexes** (GFG's version asks for the floor's index); if your judge wants the values, return `arr[idx]` when `idx != -1`.
+
+- `arr` is sorted ascending and can be large, so O(log n) is expected.
+
+## Examples
+
+`arr = [3, 4, 4, 7, 8, 10]`
+
+| x | Floor (index → value) | Ceil (index → value) | Why |
+|---|---|---|---|
+| `5` | `2 → 4` | `3 → 7` | 5 is missing; 4 is just below, 7 just above |
+| `8` | `4 → 8` | `4 → 8` | 8 is present, so it is both floor and ceil |
+| `2` | `-1` | `0 → 3` | nothing is ≤ 2 |
+| `11` | `5 → 10` | `-1` | nothing is ≥ 11 |
+
+## Intuition
+
+Picture a staircase with numbered steps, and you are standing at height `x`. The **floor** is the step you are standing on or the one right under your feet. The **ceil** is the step at your height or the one right above your head.
+
+Write a test under each element and you get the usual sorted true/false rows, just facing opposite ways:
+
+```text
+arr:          3  4  4  7  8  10
+arr[i] <= 5:  T  T  T  F  F  F     floor = LAST true  (index 2)
+arr[i] >= 5:  F  F  F  T  T  T     ceil  = FIRST true (index 3)
+```
+
+> **Floor = last index with `arr[i] <= x`. Ceil = first index with `arr[i] >= x`.** Each is one binary search that saves a candidate and keeps looking toward the better side.
+
+For the floor, a hit means "maybe there is a bigger one to the right", so go right. For the ceil, a hit means "maybe there is a smaller one to the left", so go left. Ceil is exactly [lower bound](/binary-search/classic/lower-bound-and-upper-bound/); floor is upper bound minus one.
+
+## Approaches
+
+<Approach name="Linear scan" level="brute" time="O(n)" space="O(1)">
+
+One pass. Every element `<= x` overwrites the floor, so the last one wins. The first element `>= x` sets the ceil and is never replaced.
+
+```cpp
+pair<int, int> floorCeil(vector<int>& arr, int x) {
+    int fl = -1, ce = -1;
+    for (int i = 0; i < arr.size(); i++) {
+        if (arr[i] <= x) fl = i;                  // keeps the last one <= x
+        if (arr[i] >= x && ce == -1) ce = i;      // first one >= x
+    }
+    return {fl, ce};
+}
+```
+
+**Why O(n):** every element is looked at once.
+
+</Approach>
+
+<Approach name="Two binary searches with a saved answer" level="optimal" time="O(log n)" space="O(1)">
+
+Same loop shape as lower bound, run twice with different tests and directions. `ans` starts at `-1`, which is also the "does not exist" answer.
+
+```cpp
+int findFloor(vector<int>& arr, int x) {
+    int lo = 0, hi = (int)arr.size() - 1, ans = -1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (arr[mid] <= x) {
+            ans = mid;          // a floor candidate, look for a bigger one
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;       // too big to be a floor
+        }
+    }
+    return ans;
+}
+int findCeil(vector<int>& arr, int x) {
+    int lo = 0, hi = (int)arr.size() - 1, ans = -1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (arr[mid] >= x) {
+            ans = mid;          // a ceil candidate, look for a smaller one
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;       // too small to be a ceil
+        }
+    }
+    return ans;
+}
+```
+
+**Why O(log n):** two searches, each halving its range every round: 2 · log₂ n steps.
+
+</Approach>
+
+<Approach name="STL lower_bound / upper_bound" time="O(log n)" space="O(1)">
+
+`upper_bound` gives the first element `> x`, so the one before it is the last element `<= x`: the floor. `lower_bound` gives the first element `>= x`: the ceil, unless it points past the end.
+
+```cpp
+pair<int, int> floorCeil(vector<int>& arr, int x) {
+    int ub = upper_bound(arr.begin(), arr.end(), x) - arr.begin();
+    int lb = lower_bound(arr.begin(), arr.end(), x) - arr.begin();
+    int fl = ub - 1;                              // last index with arr[i] <= x, or -1
+    int ce = lb < arr.size() ? lb : -1;           // first index with arr[i] >= x, or -1
+    return {fl, ce};
+}
+```
+
+When `ub` is 0 (everything is bigger than `x`), `ub - 1` is `-1`, which is the right "no floor" answer for free.
+
+</Approach>
+
+## Dry run
+
+`arr = [3, 4, 4, 7, 8, 10]`, `x = 5`
+
+Floor (test `arr[mid] <= 5`, on a hit go right):
+
+| lo | hi | mid | arr[mid] | ≤ 5? | ans | next |
+|---|---|---|---|---|---|---|
+| 0 | 5 | 2 | 4 | yes | 2 | lo = 3 |
+| 3 | 5 | 4 | 8 | no | 2 | hi = 3 |
+| 3 | 3 | 3 | 7 | no | 2 | hi = 2 |
+| 3 | 2 | | loop ends | | **2** (value 4) | |
+
+Ceil (test `arr[mid] >= 5`, on a hit go left):
+
+| lo | hi | mid | arr[mid] | ≥ 5? | ans | next |
+|---|---|---|---|---|---|---|
+| 0 | 5 | 2 | 4 | no | -1 | lo = 3 |
+| 3 | 5 | 4 | 8 | yes | 4 | hi = 3 |
+| 3 | 3 | 3 | 7 | yes | 3 | hi = 2 |
+| 3 | 2 | | loop ends | | **3** (value 7) | |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Linear scan | O(n) | O(1) |
+| **Two binary searches** | **O(log n)** | **O(1)** |
+| STL `upper_bound` − 1 / `lower_bound` | O(log n) | O(1) |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+The note's code is not floor and ceil at all: it is the first-and-last-position code, and its `lowerBound` compares `arr[mid] == k` where `k` is not even a parameter (the target is `x`). With `==`, a missing target never sets `ans`, so it cannot find a floor or ceil. The note's idea "find the floor with lower bound and the next element is the ceil" is also off: lower bound gives the **ceil**, and the floor is the element **before upper bound**. When `x` is present, floor and ceil are the same element, not neighbours.
+:::
+
+- **Floor goes right on a hit, ceil goes left.** Swapping the directions returns the worst candidate instead of the best.
+- **Floor uses `<=`, ceil uses `>=`.** Dropping the `=` makes a present `x` skip itself.
+- **No floor / no ceil:** `x` below `arr[0]` has no floor, `x` above `arr[n-1]` has no ceil. Starting `ans = -1` covers both.
+- **Duplicates:** with `[4, 4]` the floor search returns the last 4 and the ceil search the first 4. Both are correct values; only matters if the judge asks for a specific index.
+
+## Related
+
+- [Lower Bound and Upper Bound](/binary-search/classic/lower-bound-and-upper-bound/): ceil is lower bound, floor is upper bound − 1
+- [Search Insert Position](/binary-search/classic/search-insert-position/): the ceil's index, with `n` instead of `-1`
+- [Find First and Last Position](/binary-search/classic/find-first-and-last-position-of-element-in-sorted-array/): same "save and keep going" trick
+- [Sqrt(x)](https://leetcode.com/problems/sqrtx/): a floor search on the answer range
