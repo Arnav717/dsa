@@ -1,0 +1,178 @@
+---
+title: Minimum Size Subarray Sum
+description: Shortest subarray whose sum is at least target. Brute force, prefix sums with binary search, and the grow-then-shrink sliding window.
+lc: 209
+link: https://leetcode.com/problems/minimum-size-subarray-sum/
+difficulty: medium
+pattern: Variable sliding window (shortest valid)
+tags: [array, sliding-window, binary-search, prefix-sum]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 2
+source: [sliding-window and 2-pointer/pratyush/Minimum Size Subarray Sum.md, pratyush/patterns/sliding window.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+Given an array of **positive** integers `nums` and a positive `target`, return the length of the **shortest** contiguous subarray whose sum is `≥ target`. If no subarray reaches `target`, return `0`.
+
+- `1 ≤ n ≤ 10⁵`, `1 ≤ nums[i] ≤ 10⁴`, `1 ≤ target ≤ 10⁹`.
+- "Positive" is the detail that makes the sliding window work.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `target = 7, nums = [2,3,1,2,4,3]` | `2` | `[4,3]` |
+| `target = 4, nums = [1,4,4]` | `1` | `[4]` alone is enough |
+| `target = 11, nums = [1,1,1,1,1,1,1,1]` | `0` | the whole array only sums to 8 |
+| `target = 15, nums = [1,2,3,4,5]` | `5` | needs everything |
+
+## Intuition
+
+Think of filling a bucket with cups of water until it holds at least `target` litres. Once it overflows, pour out the **oldest** cups one by one while it still holds enough. Each time it is still enough, you found a shorter way.
+
+Because all numbers are positive:
+
+- adding an element on the right can only **raise** the sum,
+- removing one on the left can only **lower** it.
+
+So the window has a clear rule: **grow `r` until the sum is big enough, then shrink `l` as long as it stays big enough, recording the length each time.** Neither pointer ever moves backwards.
+
+> while `sum ≥ target`: record `r − l + 1`, drop `nums[l]`, `l++`
+
+## Approaches
+
+<Approach name="Every start, extend until enough" level="brute" time="O(n²)" space="O(1)">
+
+For each start `i`, extend `j` and add. The first `j` where the sum reaches `target` gives the shortest window from `i`, so stop there.
+
+```cpp
+int brute(int target, vector<int>& nums) {
+    int n = nums.size(), best = INT_MAX;
+    for (int i = 0; i < n; i++) {
+        int sum = 0;
+        for (int j = i; j < n; j++) {
+            sum += nums[j];
+            if (sum >= target) {               // shortest window starting at i
+                best = min(best, j - i + 1);
+                break;
+            }
+        }
+    }
+    return best == INT_MAX ? 0 : best;
+}
+```
+
+**Why O(n²):** up to n starts and n extensions each.
+
+</Approach>
+
+<Approach name="Prefix sums + binary search" level="better" time="O(n log n)" space="O(n)">
+
+With positive numbers, the prefix sums `pre[0..n]` strictly increase. For each start `i`, the window `[i, e)` needs `pre[e] ≥ pre[i] + target`; `lower_bound` finds the first such `e`.
+
+```cpp
+int better(int target, vector<int>& nums) {
+    int n = nums.size(), best = INT_MAX;
+    vector<long long> pre(n + 1, 0);           // increasing, because nums are positive
+    for (int i = 0; i < n; i++) pre[i + 1] = pre[i] + nums[i];
+    for (int i = 0; i < n; i++) {
+        // first end e with pre[e] - pre[i] >= target
+        auto it = lower_bound(pre.begin(), pre.end(), pre[i] + target);
+        if (it != pre.end()) best = min(best, int(it - pre.begin()) - i);
+    }
+    return best == INT_MAX ? 0 : best;
+}
+```
+
+**Why O(n log n):** one binary search per start. This is the follow-up LeetCode asks for.
+
+</Approach>
+
+<Approach name="Sliding window: grow, then shrink while valid" level="optimal" time="O(n)" space="O(1)">
+
+Add `nums[r]`. While the sum is at least `target`, record the length, subtract `nums[l]` and move `l` right.
+
+```cpp
+int minSubArrayLen(int target, vector<int>& nums) {
+    int l = 0, sum = 0, best = INT_MAX;
+    for (int r = 0; r < nums.size(); r++) {
+        sum += nums[r];                        // expand
+        while (sum >= target) {                // valid: record, then shrink
+            best = min(best, r - l + 1);
+            sum -= nums[l];
+            l++;
+        }
+    }
+    return best == INT_MAX ? 0 : best;
+}
+```
+
+**Why O(n):** `r` moves n times and `l` moves at most n times in total over the whole run (it never goes back). The inner `while` is not n per step; it is n **altogether**. At most 2n pointer moves.
+
+</Approach>
+
+## Visualize it
+
+Purple = window, blue = element just added, green = a valid window being recorded, grey = element just dropped.
+
+<Stepper client:visible trace="minimum-size-subarray-sum" />
+
+## Dry run
+
+`target = 7, nums = [2,3,1,2,4,3]`
+
+| r | nums[r] | inside the `while` | l after | sum after | best |
+|---|---|---|---|---|---|
+| 0 | 2 | sum 2 < 7, skip | 0 | 2 | ∞ |
+| 1 | 3 | sum 5 < 7, skip | 0 | 5 | ∞ |
+| 2 | 1 | sum 6 < 7, skip | 0 | 6 | ∞ |
+| 3 | 2 | sum 8: len 4, drop 2 | 1 | 6 | 4 |
+| 4 | 4 | sum 10: len 4, drop 3 → sum 7: len 3, drop 1 | 3 | 6 | 3 |
+| 5 | 3 | sum 9: len 3, drop 2 → sum 7: len **2**, drop 4 | 5 | 3 | **2** |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every start | O(n²) | O(1) |
+| Prefix sums + binary search | O(n log n) | O(n) |
+| **Sliding window** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **No valid window:** `best` stays `INT_MAX`; return `0`, not `INT_MAX`.
+- **Record inside the `while`, before shrinking.** If you update `best` after the loop, the window is already invalid and you miss the answer.
+- **`if` instead of `while`:** one element removed per step is not enough. At `r = 5` above, two removals are needed to see the length-2 window.
+- **Negative numbers break it:** with negatives, dropping an element can *raise* the sum, so "shrink while valid" is no longer safe. That version ([Shortest Subarray with Sum at Least K](https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/)) needs prefix sums and a monotonic deque.
+- **Overflow in the prefix version:** sums reach 10⁹, so `pre[i] + target` belongs in `long long`.
+
+## The template (reuse it)
+
+Most variable-window problems are this loop. Only "what the window stores" and "when it is invalid" change.
+
+```cpp
+int l = 0, best = /* 0 for longest, INT_MAX for shortest */;
+for (int r = 0; r < n; r++) {
+    add(a[r]);                         // 1. expand: put a[r] into the window
+    while (/* window is invalid */) {  // 2. shrink until it is valid again
+        remove(a[l]);
+        l++;
+    }
+    best = max(best, r - l + 1);       // 3. longest: window [l, r] is valid here
+}
+```
+
+For **shortest** problems like this one, flip steps 2 and 3: shrink *while the window is valid* and record inside that loop, as in the optimal code above.
+
+## Related
+
+- [Longest Substring Without Repeating Characters](/two-pointers/variable-window/longest-substring-without-repeating-characters/): the "longest valid" version of the template
+- [Max Consecutive Ones III](/two-pointers/variable-window/max-consecutive-ones-iii/): longest window with at most k zeros
+- [Minimum Window Substring](/two-pointers/variable-window/minimum-window-substring/): shortest valid window, with letter counts instead of a sum
+- [Shortest Subarray with Sum at Least K](https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/): the same question with negative numbers

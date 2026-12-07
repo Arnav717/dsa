@@ -1,0 +1,179 @@
+---
+title: Max Consecutive Ones III
+description: Longest run of 1s if you may flip at most k zeros, which is the longest window with at most k zeros. Brute force, the shrinking window, and the window that never shrinks.
+lc: 1004
+link: https://leetcode.com/problems/max-consecutive-ones-iii/
+difficulty: medium
+pattern: Variable sliding window (longest valid)
+tags: [array, sliding-window]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 3
+source: [sliding-window and 2-pointer/Medium/Max consecutive ones III.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+`nums` contains only `0`s and `1`s. You may flip **at most `k`** zeros into ones. Return the length of the longest run of consecutive `1`s you can get.
+
+- `1 ≤ n ≤ 10⁵`, `0 ≤ k ≤ n`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[1,1,1,0,0,0,1,1,1,1,0], k = 2` | `6` | window `[4..9]` = `0 0 1 1 1 1`; flip its two zeros |
+| `[0,0,1,1,0,0,1,1,1,0,1,1,0,0,0,1,1,1,1], k = 3` | `10` | window `[2..11]` holds exactly 3 zeros |
+| `[0,0,0], k = 0` | `0` | no flips, no ones |
+| `[1,0,1,1,0], k = 1` | `4` | flip index 1: `1 1 1 1` |
+
+## Intuition
+
+You don't have to actually flip anything. Rephrase it the way my notes do:
+
+> **Find the longest subarray with at most `k` zeros.**
+
+Any such window can be turned into all ones by flipping its zeros, and any run of ones after flipping is such a window.
+
+Picture a stretch of road with potholes (`0`) and a repair crew that can fill `k` of them. Slide a stretch along the road: extend the front; if it now holds more than `k` potholes, pull the back forward until it doesn't. The longest stretch you ever hold is the answer.
+
+## Approaches
+
+<Approach name="Every start, extend until too many zeros" level="brute" time="O(n²)" space="O(1)">
+
+For each start `i`, extend `j` and count zeros; stop when the count passes `k`.
+
+```cpp
+int brute(vector<int>& nums, int k) {
+    int n = nums.size(), best = 0;
+    for (int i = 0; i < n; i++) {
+        int zeros = 0;
+        for (int j = i; j < n; j++) {
+            if (nums[j] == 0) zeros++;
+            if (zeros > k) break;              // too many flips needed
+            best = max(best, j - i + 1);
+        }
+    }
+    return best;
+}
+```
+
+**Why O(n²):** n starts, up to n extensions each.
+
+</Approach>
+
+<Approach name="Sliding window, shrink while invalid" level="optimal" time="O(n)" space="O(1)">
+
+Expand `r`; count zeros. While the window has more than `k` zeros, move `l` right (lowering `zeros` when a zero leaves). Then `[l, r]` is valid; record its length.
+
+```cpp
+int longestOnes(vector<int>& nums, int k) {
+    int l = 0, zeros = 0, best = 0;
+    for (int r = 0; r < nums.size(); r++) {
+        if (nums[r] == 0) zeros++;             // expand
+        while (zeros > k) {                    // shrink until valid
+            if (nums[l] == 0) zeros--;
+            l++;
+        }
+        best = max(best, r - l + 1);
+    }
+    return best;
+}
+```
+
+**Why O(n):** `r` and `l` each move at most n times in total, so at most 2n steps.
+
+</Approach>
+
+<Approach name="Window that never shrinks" time="O(n)" space="O(1)">
+
+This is the "optimal" from my notes (it uses `if`, not `while`). Since we only want the **longest** window, there is no point letting the window get smaller. When it becomes invalid, slide it one step: move `l` once together with `r`. The size stays the same; it only grows when the window is valid. At the end, the window size `n − l` is the best size ever reached.
+
+```cpp
+int neverShrink(vector<int>& nums, int k) {
+    int l = 0, zeros = 0;
+    for (int r = 0; r < nums.size(); r++) {
+        if (nums[r] == 0) zeros++;
+        if (zeros > k) {                       // slide: drop exactly one from the left
+            if (nums[l] == 0) zeros--;
+            l++;
+        }
+    }
+    return nums.size() - l;                    // window size never went down
+}
+```
+
+**Why it is correct:** the window may be invalid for a while, but its size is always the best valid size seen so far. It can only grow when a longer valid window really exists. Exactly n steps; same O(n), slightly less work.
+
+</Approach>
+
+## Visualize it
+
+Purple = ones in the window, orange = zeros in the window (the ones we would flip), red = the zero that broke the limit, grey = cells just left behind.
+
+<Stepper client:visible trace="max-consecutive-ones-iii" />
+
+## Dry run
+
+`nums = [1,1,1,0,0,0,1,1,1,1,0], k = 2` with the shrinking window
+
+| r | nums[r] | zeros | shrink (dropped) | l | len | best |
+|---|---|---|---|---|---|---|
+| 0 | 1 | 0 | - | 0 | 1 | 1 |
+| 1 | 1 | 0 | - | 0 | 2 | 2 |
+| 2 | 1 | 0 | - | 0 | 3 | 3 |
+| 3 | 0 | 1 | - | 0 | 4 | 4 |
+| 4 | 0 | 2 | - | 0 | 5 | 5 |
+| 5 | 0 | 3 → 2 | 1, 1, 1, 0 | 4 | 2 | 5 |
+| 6 | 1 | 2 | - | 4 | 3 | 5 |
+| 7 | 1 | 2 | - | 4 | 4 | 5 |
+| 8 | 1 | 2 | - | 4 | 5 | 5 |
+| 9 | 1 | 2 | - | 4 | 6 | **6** |
+| 10 | 0 | 3 → 2 | 0 | 5 | 6 | 6 |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every start | O(n²) | O(1) |
+| **Shrinking window** | **O(n)** (≤ 2n steps) | **O(1)** |
+| Never-shrinking window | O(n) (n steps) | O(1) |
+
+## Edge cases & mistakes
+
+:::caution[Bugs that were in my original note]
+- **"Better" version: infinite loop.** It wrote `while (zeros > k) { if (a[left] == 0) { zeros--; l++; } }`, with `l++` *inside* the `if`. When `nums[l]` is `1`, `l` never moves and the loop spins forever. `l++` must run on every iteration, outside the `if`.
+- **"Optimal" pseudocode: `return maxlen;` inside the `while` loop**, so it returns after the first element. The return belongs after the loop.
+:::
+
+- **`k = 0`:** becomes "longest run of ones" ([Max Consecutive Ones](https://leetcode.com/problems/max-consecutive-ones/)). The same code works.
+- **`k ≥` number of zeros:** the whole array is the answer.
+- **All zeros with `k = 0`:** the window is empty after every shrink (`l = r + 1`), length 0. Fine.
+- In the never-shrinking version, **don't** compute `best` from `r − l + 1` while the window is invalid and then trust it blindly; return `n − l` (or update `best` only when `zeros ≤ k`).
+
+## The template (reuse it)
+
+```cpp
+int l = 0, best = 0;
+for (int r = 0; r < n; r++) {
+    add(a[r]);                   // expand
+    while (invalid()) {          // shrink until valid
+        remove(a[l]);
+        l++;
+    }
+    best = max(best, r - l + 1); // [l, r] is the longest valid window ending at r
+}
+```
+
+Here *add* = count a zero, *invalid* = `zeros > k`.
+
+## Related
+
+- [Longest Repeating Character Replacement](/two-pointers/variable-window/longest-repeating-character-replacement/): same "at most k changes" idea, with letters
+- [Fruit Into Baskets](/two-pointers/variable-window/fruit-into-baskets/): window with at most 2 distinct values
+- [Longest Subarray of 1's After Deleting One Element](https://leetcode.com/problems/longest-subarray-of-1s-after-deleting-one-element/): `k = 1`, answer minus one
+- [Minimum Size Subarray Sum](/two-pointers/variable-window/minimum-size-subarray-sum/): the "shortest valid" flavour

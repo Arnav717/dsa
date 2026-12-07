@@ -1,0 +1,167 @@
+---
+title: Longest Substring with At Most K Distinct Characters
+description: Longest substring using no more than k different characters. Brute force and the sliding window with a frequency table, plus the GFG "exactly k" variant.
+lc: 340
+link: https://leetcode.com/problems/longest-substring-with-at-most-k-distinct-characters/
+gfg: https://www.geeksforgeeks.org/problems/longest-k-unique-characters-substring0853/1
+difficulty: medium
+pattern: Variable sliding window (at most K distinct)
+tags: [string, sliding-window, hash-map]
+amazon: true
+time: O(n)
+space: O(256)
+sidebar:
+  order: 5
+source: [sliding-window and 2-pointer/pratyush/Longest Substring with K Distinct Characters.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Given a string `s` and an integer `k`, return the length of the longest substring that contains **at most `k` distinct characters**.
+
+- LeetCode premium problem. `1 ≤ n ≤ 5 × 10⁴`, `0 ≤ k ≤ 50`.
+- **GFG variant** (the one in my notes): the substring must have **exactly `k`** distinct characters, lowercase only, and the answer is `-1` if none exists. Covered as the last approach.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `s = "eceba", k = 2` | `3` | `"ece"` |
+| `s = "aa", k = 1` | `2` | `"aa"` |
+| `s = "aabacbebebe", k = 3` | `7` | `"cbebebe"` (c, b, e) |
+| `s = "a", k = 0` | `0` | no character is allowed |
+| GFG: `s = "aaaa", k = 2` (exactly) | `-1` | only one distinct letter exists |
+
+## Intuition
+
+Think of a paint palette with room for only `k` colours. You paint the string left to right. When the next letter needs a new colour and the palette is full, you must stop using the **oldest** part of your painting until one colour is gone completely and frees a slot.
+
+Two facts make the window work (my note lists them as the "proof of sliding window": *string, longest substring, k distinct*):
+
+- adding a letter can only keep or raise the number of distinct letters,
+- removing a letter from the left can only keep or lower it.
+
+> keep `freq[c]` and `distinct`; grow `r`; while `distinct > k`, drop `s[l]` and `l++`; record `r − l + 1`
+
+`distinct` goes up when a count goes `0 → 1` and down when it goes `1 → 0`, so we never have to scan the table.
+
+## Approaches
+
+<Approach name="Every start, extend until k+1 distinct" level="brute" time="O(n²)" space="O(256)">
+
+```cpp
+int brute(string s, int k) {
+    int n = s.size(), best = 0;
+    for (int i = 0; i < n; i++) {
+        vector<int> freq(256, 0);
+        int distinct = 0;
+        for (int j = i; j < n; j++) {
+            if (freq[(unsigned char)s[j]]++ == 0) distinct++;
+            if (distinct > k) break;
+            best = max(best, j - i + 1);
+        }
+    }
+    return best;
+}
+```
+
+**Why O(n²):** n starts × up to n extensions (plus a 256-entry reset per start).
+
+</Approach>
+
+<Approach name="Sliding window + frequency table" level="optimal" time="O(n)" space="O(256)">
+
+```cpp
+int lengthOfLongestSubstringKDistinct(string s, int k) {
+    vector<int> freq(256, 0);
+    int l = 0, distinct = 0, best = 0;
+    for (int r = 0; r < s.size(); r++) {
+        if (freq[(unsigned char)s[r]]++ == 0) distinct++;    // new char in window
+        while (distinct > k) {                               // too many: shrink
+            if (--freq[(unsigned char)s[l]] == 0) distinct--;
+            l++;
+        }
+        best = max(best, r - l + 1);
+    }
+    return best;
+}
+```
+
+**Why O(n):** each character enters once and leaves at most once; every step is O(1). A `map` / `unordered_map` with `erase` at zero (as in my notes) works too; `map.size()` plays the role of `distinct`.
+
+</Approach>
+
+<Approach name="Variant: exactly k distinct (GFG)" time="O(n)" space="O(26)">
+
+Same window. The only change: record the length **only when `distinct == k`**, and start from `-1` so "not found" is reported.
+
+```cpp
+int longestKSubstr(string &s, int k) {
+    vector<int> freq(26, 0);
+    int l = 0, distinct = 0, best = -1;
+    for (int r = 0; r < s.size(); r++) {
+        if (freq[s[r] - 'a']++ == 0) distinct++;
+        while (distinct > k) {
+            if (--freq[s[l] - 'a'] == 0) distinct--;
+            l++;
+        }
+        if (distinct == k) best = max(best, r - l + 1);      // only exactly k counts
+    }
+    return best;
+}
+```
+
+**Why this is enough:** the window `[l, r]` is the longest window ending at `r` with at most `k` distinct letters. If any window ending at `r` has exactly `k`, this one does too (it contains it), and it is the longest such.
+
+</Approach>
+
+## Dry run
+
+`s = "eceba", k = 2`
+
+| r | s[r] | distinct after add | dropped from left | l | window | best |
+|---|---|---|---|---|---|---|
+| 0 | e | 1 | - | 0 | `e` | 1 |
+| 1 | c | 2 | - | 0 | `ec` | 2 |
+| 2 | e | 2 | - | 0 | `ece` | **3** |
+| 3 | b | 3 → 2 | e, c | 2 | `eb` | 3 |
+| 4 | a | 3 → 2 | e | 3 | `ba` | 3 |
+
+At `r = 3`, dropping the first `e` leaves `freq[e] = 1`, still 3 distinct; dropping `c` makes `freq[c] = 0`, so `distinct` falls to 2.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every start | O(n²) | O(256) |
+| **Window + frequency table** | **O(n)** | **O(256)** |
+| Exactly-k variant | O(n) | O(26) |
+
+## Edge cases & mistakes
+
+- **`k = 0`:** the `while` empties the window every time; answer 0. Correct without special handling.
+- **`k ≥` number of distinct letters:** the whole string is the answer.
+- **Using `map.size()` without erasing zero counts** keeps "ghost" letters in the count. Erase when the count drops to 0.
+- **`map<int,int>` keyed by `char`** (my notes) works because the `char` converts to `int`; `map<char,int>` reads more clearly.
+- **Mixing up the two versions:** LeetCode 340 wants *at most* k (record every valid window, answer ≥ 0); GFG wants *exactly* k (record only when `distinct == k`, answer `-1` if none).
+
+## The template (reuse it)
+
+```cpp
+for (int r = 0; r < n; r++) {
+    add(s[r]);                        // freq++, maybe distinct++
+    while (distinct > k) {            // invalid
+        remove(s[l]); l++;            // freq--, maybe distinct--
+    }
+    best = max(best, r - l + 1);
+}
+```
+
+## Related
+
+- [Fruit Into Baskets](/two-pointers/variable-window/fruit-into-baskets/): this problem with `k = 2` on an array
+- [Longest Substring Without Repeating Characters](/two-pointers/variable-window/longest-substring-without-repeating-characters/): window valid while every count is ≤ 1
+- [Longest Repeating Character Replacement](/two-pointers/variable-window/longest-repeating-character-replacement/): window valid while `len − maxFreq ≤ k`
+- [Subarrays with K Different Integers](https://leetcode.com/problems/subarrays-with-k-different-integers/): *count* windows with exactly k distinct, via `atMost(k) − atMost(k−1)`

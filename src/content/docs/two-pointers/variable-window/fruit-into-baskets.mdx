@@ -1,0 +1,182 @@
+---
+title: Fruit Into Baskets
+description: Longest subarray with at most two distinct values. Brute force with a set, the sliding window with a count map, and the window that never shrinks.
+lc: 904
+link: https://leetcode.com/problems/fruit-into-baskets/
+difficulty: medium
+pattern: Variable sliding window (at most K distinct)
+tags: [array, sliding-window, hash-map]
+amazon: true
+time: O(n)
+space: O(1)
+sidebar:
+  order: 4
+source: [sliding-window and 2-pointer/Medium/Fruits into Basket.md, sliding-window and 2-pointer/pratyush/Fruits into baskets.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import f1 from '../../../../assets/notes/fruit-into-baskets-1.png';
+import f2 from '../../../../assets/notes/fruit-into-baskets-2.png';
+import f3 from '../../../../assets/notes/fruit-into-baskets-3.png';
+
+## Problem
+
+A row of trees; `fruits[i]` is the **type** of fruit on tree `i`. You have **two baskets**, each holding any amount of **one type**. Pick a starting tree, then walk right taking one fruit from every tree, and stop the moment a fruit fits in neither basket. Return the most fruits you can collect.
+
+Stripped of the story: **length of the longest subarray containing at most 2 distinct values.**
+
+- `1 ≤ n ≤ 10⁵`, `0 ≤ fruits[i] < n`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[1,2,1]` | `3` | all three trees, types 1 and 2 |
+| `[0,1,2,2]` | `3` | `[1,2,2]` |
+| `[1,2,3,2,2]` | `4` | `[2,3,2,2]` |
+| `[3,3,3,1,2,1,1,2,3,3,4]` | `5` | `[1,2,1,1,2]` |
+
+## Intuition
+
+You walk down the row with two baskets. As long as the next fruit matches one of your baskets (or a basket is still empty), keep walking. When a third type shows up, you can't drop just *any* fruits: you have to give up a **prefix** of your walk, starting later, until only two types remain in what you're carrying.
+
+That is the variable window: the window `[l, r]` is valid while it holds **at most 2 types**. A count map tells us how many of each type are inside; its **size** is the number of types.
+
+> grow `r`; while `map.size() > 2`, remove `fruits[l]` (erase it when its count hits 0) and `l++`
+
+My note's one-liner: *"basically we need to find 2 unique numbers"*, and it is the same problem as [Longest Substring with At Most K Distinct Characters](/two-pointers/variable-window/longest-substring-with-at-most-k-distinct-characters/) with `k = 2`.
+
+## Approaches
+
+<Approach name="Every start, extend with a set" level="brute" time="O(n²)" space="O(1)">
+
+For each start `i`, put `fruits[j]` into a set while extending `j`; stop when the set holds 3 types.
+
+```cpp
+int brute(vector<int>& fruits) {
+    int n = fruits.size(), best = 0;
+    for (int i = 0; i < n; i++) {
+        set<int> types;
+        for (int j = i; j < n; j++) {
+            types.insert(fruits[j]);           // fruits[j], not fruits[i]
+            if (types.size() > 2) break;       // third type: stop
+            best = max(best, j - i + 1);
+        }
+    }
+    return best;
+}
+```
+
+**Why O(n²):** n starts × up to n steps. The set never holds more than 3 items, so its cost is constant.
+
+</Approach>
+
+<Approach name="Sliding window with a count map" level="optimal" time="O(n)" space="O(1)">
+
+Add `fruits[r]` to the map. While the map has more than 2 keys, decrease the count of `fruits[l]`, erase the key when it reaches 0, and move `l`. The window is valid; record it.
+
+```cpp
+int totalFruit(vector<int>& fruits) {
+    unordered_map<int, int> cnt;               // type -> how many in the window
+    int l = 0, best = 0;
+    for (int r = 0; r < fruits.size(); r++) {
+        cnt[fruits[r]]++;                      // expand
+        while (cnt.size() > 2) {               // 3 types: shrink
+            if (--cnt[fruits[l]] == 0) cnt.erase(fruits[l]);
+            l++;
+        }
+        best = max(best, r - l + 1);
+    }
+    return best;
+}
+```
+
+**Why O(n):** every tree enters once (`r`) and leaves at most once (`l`). The map holds at most 3 keys, so space is O(1).
+
+</Approach>
+
+<Approach name="Window that never shrinks" time="O(n)" space="O(1)">
+
+The "optimal" in my notes replaces `while` with `if`: when the window has 3 types, drop exactly one fruit from the left and keep the size. The window never gets smaller, so its final size `n − l` is the best valid size seen.
+
+```cpp
+int neverShrink(vector<int>& fruits) {
+    unordered_map<int, int> cnt;
+    int l = 0;
+    for (int r = 0; r < fruits.size(); r++) {
+        cnt[fruits[r]]++;
+        if (cnt.size() > 2) {                  // slide by one instead of shrinking
+            if (--cnt[fruits[l]] == 0) cnt.erase(fruits[l]);
+            l++;
+        }
+    }
+    return fruits.size() - l;
+}
+```
+
+**Why it works:** the size only grows on steps where the window is valid, so it never exceeds a real answer; and it reaches the best size because a longer valid window would let it grow. Same O(n), at most one removal per step.
+
+</Approach>
+
+## Dry run
+
+`fruits = [3,3,3,1,2,1,1,2,3,3,4]` (the array from my notes), shrinking window
+
+| r | fruits[r] | map after | removed from left | l | len | best |
+|---|---|---|---|---|---|---|
+| 0 | 3 | `{3:1}` | - | 0 | 1 | 1 |
+| 1 | 3 | `{3:2}` | - | 0 | 2 | 2 |
+| 2 | 3 | `{3:3}` | - | 0 | 3 | 3 |
+| 3 | 1 | `{3:3, 1:1}` | - | 0 | 4 | 4 |
+| 4 | 2 | `{1:1, 2:1}` | 3, 3, 3 | 3 | 2 | 4 |
+| 5 | 1 | `{1:2, 2:1}` | - | 3 | 3 | 4 |
+| 6 | 1 | `{1:3, 2:1}` | - | 3 | 4 | 4 |
+| 7 | 2 | `{1:3, 2:2}` | - | 3 | 5 | **5** |
+| 8 | 3 | `{2:1, 3:1}` | 1, 2, 1, 1 | 7 | 2 | 5 |
+| 9 | 3 | `{2:1, 3:2}` | - | 7 | 3 | 5 |
+| 10 | 4 | `{3:2, 4:1}` | 2 | 8 | 3 | 5 |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every start + set | O(n²) | O(1) |
+| **Window + count map** | **O(n)** | **O(1)** (≤ 3 keys) |
+| Never-shrinking window | O(n) | O(1) |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+The brute force inserted `arr[i]` (the start) instead of `arr[j]` (the current tree), so the set only ever held one type and every window looked valid. It must be `st.insert(fruits[j])`.
+:::
+
+- **Erase the key when its count reaches 0.** Otherwise `cnt.size()` still counts a type that is no longer in the window and you shrink too much.
+- **Only one type in the whole array:** map size stays 1; answer is `n`.
+- **`map.size() == 2 || map.size() < 2`** (from my notes) is the same as `map.size() <= 2`, and after the `while` loop it is always true, so the check can go.
+- **Starting `res = -1`** (my notes) is harmless since `n ≥ 1`, but `0` is the natural start for a length.
+
+## The template (reuse it)
+
+```cpp
+for (int r = 0; r < n; r++) {
+    add(a[r]);                          // cnt[a[r]]++
+    while (invalid()) {                 // cnt.size() > 2
+        remove(a[l]); l++;              // --cnt, erase at 0
+    }
+    best = max(best, r - l + 1);
+}
+```
+
+## Related
+
+- [Longest Substring with At Most K Distinct Characters](/two-pointers/variable-window/longest-substring-with-at-most-k-distinct-characters/): the general `k`
+- [Longest Substring with At Most Two Distinct Characters](https://leetcode.com/problems/longest-substring-with-at-most-two-distinct-characters/): this problem on a string
+- [Max Consecutive Ones III](/two-pointers/variable-window/max-consecutive-ones-iii/): same template, the invalid test is "too many zeros"
+- [Subarrays with K Different Integers](https://leetcode.com/problems/subarrays-with-k-different-integers/): *count* windows with exactly k types, using the atMost trick
+
+<NoteFigs figs={[
+  { src: f1, caption: 'The example array from my notes: [3,3,3,1,2,1,1,2,3,3,4].' },
+  { src: f2, caption: 'Window [3,3,3,1] between l and r: the map (num, freq) holds {3:3, 1:1}, only 2 types, so it is valid and maxlen grows.' },
+  { src: f3, caption: 'Adding 2 makes the map {3:3, 1:1, 2:1}: 3 types, invalid, so l must move. maxlen stays at 4 from the previous window.' },
+]} />

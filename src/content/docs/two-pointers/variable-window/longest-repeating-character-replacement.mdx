@@ -1,0 +1,184 @@
+---
+title: Longest Repeating Character Replacement
+description: Longest substring that can be made one repeated letter with at most k replacements. Brute force, the window that rescans 26 counts, and the O(n) window with a never-decreasing maxFreq.
+lc: 424
+link: https://leetcode.com/problems/longest-repeating-character-replacement/
+difficulty: medium
+pattern: Variable sliding window (longest valid)
+tags: [string, sliding-window, hash-map]
+amazon: true
+time: O(n)
+space: O(26)
+sidebar:
+  order: 6
+source: [sliding-window and 2-pointer/Medium/Longest Repeating character replacement.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import f1 from '../../../../assets/notes/longest-repeating-character-replacement-1.png';
+import f2 from '../../../../assets/notes/longest-repeating-character-replacement-2.png';
+import f3 from '../../../../assets/notes/longest-repeating-character-replacement-3.png';
+
+## Problem
+
+`s` has uppercase letters. You may change **at most `k`** characters to any other uppercase letter. Return the length of the longest substring that can be made of **one repeated letter**.
+
+- `1 ≤ n ≤ 10⁵`, `0 ≤ k ≤ n`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `s = "ABAB", k = 2` | `4` | change both `A`s (or both `B`s) |
+| `s = "AABABBA", k = 1` | `4` | `"AABA"` → change the `B`: `"AAAA"` (or `"BABB"` → `"BBBB"`) |
+| `s = "AABABBA", k = 2` | `5` | `"AABAB"` → change the two `B`s |
+| `s = "AAABBCCD", k = 2` | `5` | `"AAABB"` → change the two `B`s |
+
+## Intuition
+
+You are painting a fence of `n` boards to be one colour, and you have paint for `k` boards. Which colour should a stretch become? The one it **already has the most of**: every other board must be repainted.
+
+> **replacements needed = window length − count of its most frequent letter**
+>
+> window is valid ⟺ `(r − l + 1) − maxf ≤ k`
+
+That turns the problem into "longest window satisfying a condition", the variable-window template. The only hard part is keeping `maxf` up to date when letters leave from the left.
+
+## Approaches
+
+<Approach name="Every start, extend while ≤ k changes" level="brute" time="O(n²)" space="O(26)">
+
+For each start `i`, grow `j`, track counts and the max count, and stop as soon as more than `k` changes would be needed.
+
+```cpp
+int brute(string s, int k) {
+    int n = s.size(), best = 0;
+    for (int i = 0; i < n; i++) {
+        int freq[26] = {0}, maxf = 0;
+        for (int j = i; j < n; j++) {
+            maxf = max(maxf, ++freq[s[j] - 'A']);
+            int changes = (j - i + 1) - maxf;      // letters that must be replaced
+            if (changes > k) break;
+            best = max(best, j - i + 1);
+        }
+    }
+    return best;
+}
+```
+
+**Why O(n²):** n starts × up to n extensions. `maxf` can only grow while `j` grows, so it is exact here.
+
+</Approach>
+
+<Approach name="Shrinking window, rescan for maxf" level="better" time="O(26 · n)" space="O(26)">
+
+Grow `r`. While the window needs more than `k` changes, drop `s[l]`. Removing a letter may lower the true maximum, and we can't tell which letter is now the most common, so rescan all 26 counts.
+
+```cpp
+int better(string s, int k) {
+    int freq[26] = {0};
+    int l = 0, maxf = 0, best = 0;
+    for (int r = 0; r < s.size(); r++) {
+        maxf = max(maxf, ++freq[s[r] - 'A']);
+        while ((r - l + 1) - maxf > k) {           // invalid: shrink
+            freq[s[l] - 'A']--;
+            l++;
+            maxf = 0;
+            for (int c = 0; c < 26; c++) maxf = max(maxf, freq[c]);   // rescan
+        }
+        best = max(best, r - l + 1);
+    }
+    return best;
+}
+```
+
+**Why O(26 · n):** `l` moves at most n times in total, and each move costs a 26-step rescan. My note: *"we just can't decrease `maxf` by 1, because the removed letter is not necessarily the one with `maxf`."*
+
+</Approach>
+
+<Approach name="Window that never shrinks, stale maxf" level="optimal" time="O(n)" space="O(26)">
+
+Two changes. Use `if` instead of `while` (slide by one, keeping the size), and **never lower `maxf`**.
+
+```cpp
+int characterReplacement(string s, int k) {
+    int freq[26] = {0};
+    int l = 0, maxf = 0, best = 0;
+    for (int r = 0; r < s.size(); r++) {
+        maxf = max(maxf, ++freq[s[r] - 'A']);   // maxf never goes down
+        if ((r - l + 1) - maxf > k) {           // slide by one, keep the size
+            freq[s[l] - 'A']--;
+            l++;
+        }
+        best = max(best, r - l + 1);
+    }
+    return best;
+}
+```
+
+**Why a stale `maxf` is safe:** a valid window has `length ≤ maxf + k`. To beat the current best, we need a window **longer** than any before, so we need a letter count **higher** than any `maxf` seen so far. While `maxf` doesn't grow, the window can't grow either: each step it either stays the same size (slide) or was already valid. The window only grows on a step where `maxf` really increased, and that `maxf` is a real count inside the current window, so the window it reports is truly valid. An overestimated `maxf` can never produce a too-big answer; it only stops us from shrinking, which we didn't need.
+
+**Why O(n):** one pass, O(1) per step, no rescans.
+
+</Approach>
+
+## Dry run
+
+`s = "AABABBA", k = 1`, optimal version
+
+| r | s[r] | counts | maxf | len − maxf | action | l | window | best |
+|---|---|---|---|---|---|---|---|---|
+| 0 | A | A=1 B=0 | 1 | 0 | - | 0 | `A` | 1 |
+| 1 | A | A=2 B=0 | 2 | 0 | - | 0 | `AA` | 2 |
+| 2 | B | A=2 B=1 | 2 | 1 | - | 0 | `AAB` | 3 |
+| 3 | A | A=3 B=1 | 3 | 1 | - | 0 | `AABA` | **4** |
+| 4 | B | A=3→2 B=2 | 3 | 2 > 1 | slide, drop A | 1 | `ABAB` | 4 |
+| 5 | B | A=2→1 B=3 | 3 | 2 > 1 | slide, drop A | 2 | `BABB` | 4 |
+| 6 | A | A=2 B=3→2 | 3 | 2 > 1 | slide, drop B | 3 | `ABBA` | 4 |
+
+At `r = 4` the window `"ABAB"` actually needs 2 changes (true max count is 2), but `maxf` is still 3. That's fine: its size (4) is not more than the best (4), so nothing wrong is reported.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every start | O(n²) | O(26) |
+| Rescan maxf | O(26 · n) | O(26) |
+| **Stale maxf, never shrink** | **O(n)** | **O(26)** |
+
+## Edge cases & mistakes
+
+:::caution[Bug that was in my original note]
+In the "better" pseudocode, `l++` sat **inside** the 26-letter `for` loop that recomputes `maxf`. That moves `l` 26 places per shrink (and the `hash[s[l]]--` only happens once). `l++` belongs after `hash[s[l] - 'A']--`, outside the rescan loop. The variable was also misspelled `maxfeq` in the `while` condition.
+:::
+
+- **`k ≥ n`:** whole string. **`k = 0`:** longest run of one letter.
+- **Picking the letter to keep:** always the most frequent one in the window; any other choice needs more changes.
+- **`maxf` with a `while` loop:** if you shrink with `while` and keep a stale `maxf`, the condition may stay "valid" for a window that isn't. Either use `if` (never shrink) or rescan.
+- **`best` vs `n − l`:** in the never-shrinking version both give the same answer.
+
+## The template (reuse it)
+
+```cpp
+for (int r = 0; r < n; r++) {
+    add(s[r]);                              // freq++, update maxf
+    while ((r - l + 1) - maxf > k) {        // invalid: shrink (or `if` + stale maxf)
+        remove(s[l]); l++;
+    }
+    best = max(best, r - l + 1);
+}
+```
+
+## Related
+
+- [Max Consecutive Ones III](/two-pointers/variable-window/max-consecutive-ones-iii/): the same problem with only two letters, where "letters to change" = zeros
+- [Longest Substring with At Most K Distinct Characters](/two-pointers/variable-window/longest-substring-with-at-most-k-distinct-characters/): a different validity test, same window
+- [Longest Substring Without Repeating Characters](/two-pointers/variable-window/longest-substring-without-repeating-characters/)
+- [Maximize the Confusion of an Exam](https://leetcode.com/problems/maximize-the-confusion-of-an-exam/): this exact problem with `T`/`F`
+
+<NoteFigs figs={[
+  { src: f1, caption: 's = "AAABBCCD", k = 2: window "AAAB" with map {A:3, B:1}. len − maxf = 4 − 3 = 1 ≤ 2, valid; maxlen and maxf both reach 3 here.' },
+  { src: f2, caption: 'The window grows to "AAABBC" (A:3, B:2, C:1). It needs 6 − 3 = 3 changes > 2, so it must shrink; maxlen is already 5 from "AAABB".' },
+  { src: f3, caption: 'After dropping the first A (now A:2), the better approach rescans the map and maxf falls to 2.' },
+]} />
