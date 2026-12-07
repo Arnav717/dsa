@@ -36,7 +36,7 @@ const rows = (await getCollection('docs'))
 					<td class="dim">{t?.short}{g ? ` · ${g.name}` : ''}</td>
 					<td><span class={`d d-${e.data.difficulty}`}>{e.data.difficulty}</span></td>
 					<td class="mono">{e.data.time ?? ''}</td>
-					<td>{e.data.link && <a class="ext" href={e.data.link} target="_blank" rel="noopener">{e.data.lc ? `LC ${e.data.lc}` : 'link'} ↗</a>}</td>
+					<td>{e.data.link && <a class="ext" href={e.data.link} target="_blank" rel="noopener">{e.data.lc ? `LC ${e.data.lc}` : 'link'} ↗︎</a>}</td>
 				</tr>
 			))}
 		</tbody>

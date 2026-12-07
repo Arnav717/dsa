@@ -45,10 +45,10 @@ const isProblem = Boolean(d.link || d.difficulty);
 		</div>
 		<div class="links">
 			{d.link && (
-				<a class="solve" href={d.link} target="_blank" rel="noopener">Solve on {host(d.link)} <span aria-hidden="true">↗</span></a>
+				<a class="solve" href={d.link} target="_blank" rel="noopener">Solve on {host(d.link)} <span aria-hidden="true">↗︎</span></a>
 			)}
 			{d.gfg && (
-				<a class="alt" href={d.gfg} target="_blank" rel="noopener">{host(d.gfg)} <span aria-hidden="true">↗</span></a>
+				<a class="alt" href={d.gfg} target="_blank" rel="noopener">{host(d.gfg)} <span aria-hidden="true">↗︎</span></a>
 			)}
 			<label class="done" title="Saved in this browser">
 				<input type="checkbox" data-done /> <span>Solved</span>
