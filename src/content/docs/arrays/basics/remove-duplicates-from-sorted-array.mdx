@@ -1,0 +1,123 @@
+---
+title: Remove Duplicates from Sorted Array
+description: Keep one copy of each value at the front of a sorted array, in place, and return how many there are. A set-based copy, then the read/write two-pointer pass.
+lc: 26
+link: https://leetcode.com/problems/remove-duplicates-from-sorted-array/
+difficulty: easy
+pattern: Two pointers (read / write)
+tags: [array, two-pointers]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 4
+source: [arrays/easy/Remove Duplicates from sorted array.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+`nums` is sorted in non-decreasing order. Rearrange it **in place** so the first `k` cells hold each distinct value once, in the original (sorted) order, and return `k`. What is left after index `k − 1` doesn't matter.
+
+- `1 ≤ n ≤ 3 × 10⁴`, `-100 ≤ nums[i] ≤ 100`.
+- In place: aim for O(1) extra memory.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[1, 1, 2]` | `2`, nums = `[1, 2, _]` | distinct values are 1 and 2 |
+| `[0,0,1,1,1,2,2,3,3,4]` | `5`, nums = `[0,1,2,3,4,_,_,_,_,_]` | five distinct values |
+| `[5]` | `1` | one element is already unique |
+
+## Intuition
+
+Think of a librarian shelving a sorted pile of books that contains extra copies. She keeps a finger on the **last book she shelved**. She reads the next book from the pile: if it's the same title as the shelved one, she drops it in the bin; if it's new, it goes on the shelf right after the last one.
+
+Because the array is sorted, **all copies of a value sit next to each other**. So a value is new exactly when it differs from the last value we kept.
+
+> **`i` = last kept position (writer), `j` = scanner (reader). When `nums[j] != nums[i]`, write it at `i + 1`.**
+
+## Approaches
+
+<Approach name="Copy through a set" level="brute" time="O(n log n)" space="O(n)">
+
+Put everything in a `set` (it removes duplicates and keeps values sorted), then write the set back to the front of `nums`.
+
+```cpp
+int removeDuplicates(vector<int>& nums) {
+    set<int> st(nums.begin(), nums.end());   // keeps one copy of each, sorted
+    int k = 0;
+    for (int x : st) nums[k++] = x;          // write them back to the front
+    return k;
+}
+```
+
+**Why O(n log n):** each insert into a `set` is O(log n). Space O(n) for the set, which breaks the in-place requirement. It also ignores the fact that the input is already sorted.
+
+</Approach>
+
+<Approach name="Two pointers, read and write" level="optimal" time="O(n)" space="O(1)">
+
+`i` points at the last unique value written. `j` walks from index 1. When `nums[j]` differs from `nums[i]`, it's a new value: move `i` forward one and copy it there. Duplicates are skipped by doing nothing.
+
+```cpp
+int removeDuplicates(vector<int>& nums) {
+    int i = 0;                               // last unique value is at i
+    for (int j = 1; j < nums.size(); j++) {
+        if (nums[j] != nums[i]) {            // found a new value
+            i++;
+            nums[i] = nums[j];               // place it right after the last unique
+        }
+    }
+    return i + 1;
+}
+```
+
+**Why O(n):** `j` visits every element once; each step is O(1). No extra memory.
+**Why it's safe to overwrite:** `i` never passes `j`, so we only overwrite cells that `j` has already read.
+
+</Approach>
+
+## Visualize it
+
+Grey = the clean prefix of unique values, blue = the cell `j` is reading, orange = the slot about to be written, green = just written.
+
+<Stepper client:visible trace="remove-duplicates-from-sorted-array" />
+
+## Dry run
+
+`nums = [1, 1, 2, 2, 3, 4, 4]` (from my notes)
+
+| j | nums[j] | nums[i] | new? | i after | array after |
+|---|---|---|---|---|---|
+| 1 | 1 | 1 | no | 0 | `[1,1,2,2,3,4,4]` |
+| 2 | 2 | 1 | yes | 1 | `[1,2,2,2,3,4,4]` |
+| 3 | 2 | 2 | no | 1 | `[1,2,2,2,3,4,4]` |
+| 4 | 3 | 2 | yes | 2 | `[1,2,3,2,3,4,4]` |
+| 5 | 4 | 3 | yes | 3 | `[1,2,3,4,3,4,4]` |
+| 6 | 4 | 4 | no | 3 | `[1,2,3,4,3,4,4]` |
+
+Return `i + 1 = 4`; the first four cells are `[1, 2, 3, 4]`.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Set copy | O(n log n) | O(n) |
+| **Two pointers** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Returning `i` instead of `i + 1`:** `i` is an index, the answer is a count.
+- **Comparing with `nums[j - 1]` instead of `nums[i]`:** also works for this problem (sorted input), but comparing with the last *kept* value is the version that generalises to "keep at most 2 copies".
+- **Single element:** loop never runs, returns 1.
+- **Unsorted input:** the trick depends on copies being adjacent. For unsorted arrays you need a hash set.
+
+## Related
+
+- [Remove Element](/arrays/basics/remove-element/): same read/write pattern, different rule for what to keep
+- [Move Zeroes](/arrays/basics/move-zeroes/): read/write with swaps so the rest is kept too
+- [Remove Duplicates from Sorted Array II](https://leetcode.com/problems/remove-duplicates-from-sorted-array-ii/): keep at most two copies
+- [Union of Two Sorted Arrays](/arrays/basics/union-of-two-sorted-arrays/): skipping repeats while merging

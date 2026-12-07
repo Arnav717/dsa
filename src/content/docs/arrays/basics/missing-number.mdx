@@ -1,0 +1,164 @@
+---
+title: Missing Number
+description: An array holds n distinct numbers from 0..n; find the one missing. Linear search per candidate, a seen table, the sum formula, and XOR.
+lc: 268
+link: https://leetcode.com/problems/missing-number/
+difficulty: easy
+pattern: Math / XOR cancellation
+tags: [array, math, bit-manipulation, hashing]
+amazon: true
+time: O(n)
+space: O(1)
+sidebar:
+  order: 11
+source: [arrays/easy/Find Missing Numbers.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+`nums` contains `n` **distinct** numbers taken from the range `0, 1, …, n` (that range has `n + 1` numbers). Exactly one is missing. Return it.
+
+- `1 ≤ n ≤ 10⁴`.
+- Follow-up: O(n) time and O(1) extra space.
+
+(The GeeksforGeeks / Striver version uses `1 … N` with `N − 1` elements. Every approach below works the same way; only the range changes.)
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[3, 0, 1]` | `2` | n = 3, range 0..3, 2 is absent |
+| `[0, 1]` | `2` | n = 2, range 0..2; the missing one can be n itself |
+| `[9,6,4,2,3,5,7,0,1]` | `8` | n = 9 |
+| `[1]` | `0` | 0 is part of the range too |
+
+## Intuition
+
+A class of `n + 1` students numbered 0..n, and one is absent. You could call every name (slow). Or the teacher knows the roll numbers **should add up to** `0 + 1 + … + n = n(n+1)/2`; add up the numbers of those present, and the shortfall is the absent student's number.
+
+XOR gives the same "shortfall" without any risk of overflow:
+
+- `a ^ a = 0` and `a ^ 0 = a`, and order doesn't matter.
+- XOR all of `0..n` together with all of `nums`. Every present number appears **twice** and cancels; the missing one appears **once** and survives.
+
+> **missing = (0 ^ 1 ^ … ^ n) ^ (nums[0] ^ … ^ nums[n−1])**
+
+## Approaches
+
+<Approach name="Search for each candidate" level="brute" time="O(n²)" space="O(1)">
+
+For each value `v` in `0..n`, scan the whole array for it. The first `v` not found is the answer.
+
+```cpp
+int missingNumber(vector<int>& nums) {
+    int n = nums.size();
+    for (int v = 0; v <= n; v++) {           // every candidate 0..n
+        bool found = false;                  // reset for each candidate
+        for (int j = 0; j < n; j++)          // scan the WHOLE array
+            if (nums[j] == v) { found = true; break; }
+        if (!found) return v;
+    }
+    return -1;                               // never reached
+}
+```
+
+**Why O(n²):** n + 1 candidates, each scan is O(n).
+
+</Approach>
+
+<Approach name="Mark what you've seen" level="better" time="O(n)" space="O(n)">
+
+A boolean table of size `n + 1`. Tick every value in `nums`, then the first unticked slot is missing.
+
+```cpp
+int missingNumber(vector<int>& nums) {
+    int n = nums.size();
+    vector<bool> seen(n + 1, false);         // slots 0..n
+    for (int x : nums) seen[x] = true;
+    for (int v = 0; v <= n; v++)             // include n itself
+        if (!seen[v]) return v;
+    return -1;
+}
+```
+
+**Why O(n):** two linear passes. Space O(n) for the table.
+
+</Approach>
+
+<Approach name="Sum formula" level="optimal" time="O(n)" space="O(1)">
+
+Expected total minus actual total. Use `long long`: in the 1..N version with N up to 10⁶, `N(N+1)/2` is about 5 × 10¹¹, too big for `int`.
+
+```cpp
+int missingNumber(vector<int>& nums) {
+    long long n = nums.size();
+    long long expected = n * (n + 1) / 2;    // 0 + 1 + ... + n
+    long long actual = 0;
+    for (int x : nums) actual += x;
+    return expected - actual;
+}
+```
+
+**Why O(n):** one pass to sum.
+
+</Approach>
+
+<Approach name="XOR" level="optimal" time="O(n)" space="O(1)">
+
+Pair each index `i` with the value `nums[i]` in the same loop. Indices cover `0..n−1`; the extra `n` is XORed in at the end.
+
+```cpp
+int missingNumber(vector<int>& nums) {
+    int n = nums.size(), x = 0;
+    for (int i = 0; i < n; i++)
+        x ^= i ^ nums[i];                    // pair each index with a value
+    return x ^ n;                            // n has no index partner
+}
+```
+
+**Why O(n):** one pass. **Why prefer it:** no overflow possible, and it is a classic interview follow-up.
+
+</Approach>
+
+## Dry run
+
+`nums = [3, 0, 1]`, `n = 3` (XOR version; showing values in binary helps)
+
+| i | nums[i] | i ^ nums[i] | x after |
+|---|---|---|---|
+| start | | | 0 |
+| 0 | 3 | 0 ^ 3 = 3 | 3 |
+| 1 | 0 | 1 ^ 0 = 1 | 3 ^ 1 = 2 |
+| 2 | 1 | 2 ^ 1 = 3 | 2 ^ 3 = 1 |
+| end | | x ^ n = 1 ^ 3 | **2** |
+
+Sum check: expected `3·4/2 = 6`, actual `3 + 0 + 1 = 4`, missing `6 − 4 = 2`.
+
+## Complexity summary
+
+| Approach | Time | Space | Note |
+|---|---|---|---|
+| Search each candidate | O(n²) | O(1) | |
+| Seen table | O(n) | O(n) | |
+| Sum | O(n) | O(1) | needs `long long` for big n |
+| **XOR** | **O(n)** | **O(1)** | no overflow |
+
+## Edge cases & mistakes
+
+:::caution[Bugs that were in my original note]
+- **Brute force:** the inner loop ran `j < n-1`, so it never looked at the last element, and `flag` was never reset to 0 for the next candidate. Scan `j < n` and reset the flag each time.
+- **Hashing:** the check loop ran `for (i = 1; i < n; i++)`, which never tests `n` (and, for LC 268, never tests 0). For `[0, 1]` it returns nothing. Loop over the whole range `0..n`.
+- **XOR explanation:** the note said "if `xor1 ^ xor2` is 0 the input is correct, if 1 it isn't". In fact `xor1 ^ xor2` **is the missing number** itself.
+:::
+
+- **Missing value is `n`** (`[0, 1]` → 2) or **0** (`[1]` → 0): make sure the range you check includes both ends.
+- **Sorting first** then looking for the gap works too, but costs O(n log n).
+
+## Related
+
+- [Single Number](/arrays/basics/single-number/): the same XOR cancellation
+- [Find All Numbers Disappeared in an Array](https://leetcode.com/problems/find-all-numbers-disappeared-in-an-array/): many missing, mark by negating
+- [First Missing Positive](https://leetcode.com/problems/first-missing-positive/): hard version, cyclic placement
+- [Set Mismatch](https://leetcode.com/problems/set-mismatch/): one missing and one repeated

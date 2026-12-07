@@ -1,0 +1,145 @@
+---
+title: Second Largest Element in an Array
+description: Find the largest value that is strictly smaller than the maximum, or -1. Sorting, two passes, and the one-pass top-two tracker.
+link: https://www.geeksforgeeks.org/problems/second-largest3735/1
+difficulty: easy
+pattern: Linear scan, top-two tracking
+tags: [array]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 2
+source: [arrays/easy/Second largest element.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+You get an array `arr` of positive integers. Return the **second largest distinct** value: the biggest value that is **strictly smaller** than the maximum. If no such value exists (all elements are equal, or there is one element), return `-1`.
+
+- `1 ≤ n ≤ 10⁵`, `1 ≤ arr[i] ≤ 10⁵`.
+- "Distinct" matters: in `[10, 5, 10]` the answer is 5, not 10.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[12, 35, 1, 10, 34, 1]` | `34` | largest is 35, the next one down is 34 |
+| `[10, 5, 10]` | `5` | the second 10 is a copy of the largest, not a new value |
+| `[10, 10, 10]` | `-1` | nothing is smaller than 10 |
+| `[7]` | `-1` | only one value |
+
+## Intuition
+
+Think of a race podium. As each runner finishes, you check:
+
+- Faster than the current gold? Gold moves down to silver, the new runner takes gold.
+- Not faster than gold, but faster than silver (and not tied with gold)? They take silver.
+- Otherwise they don't reach the podium.
+
+> **Keep two variables, `largest` and `second`. When `largest` is beaten, its old value becomes `second`.**
+
+## Approaches
+
+<Approach name="Sort, then walk left" level="brute" time="O(n log n)" space="O(1)">
+
+Sort. The largest is at the end. Walk left until you find a value that is **different** from it. Stopping at `arr[n-2]` blindly is wrong when the max repeats.
+
+```cpp
+int getSecondLargest(vector<int>& arr) {
+    sort(arr.begin(), arr.end());
+    int n = arr.size();
+    for (int i = n - 2; i >= 0; i--)      // walk left from the largest
+        if (arr[i] != arr[n - 1])          // first value that is smaller
+            return arr[i];
+    return -1;                             // every value equals the largest
+}
+```
+
+**Why O(n log n):** the sort. The walk is O(n) in the worst case (`[1, 5, 5, 5, 5]`).
+
+</Approach>
+
+<Approach name="Two passes" level="better" time="O(n)" space="O(1)">
+
+Pass 1 finds the largest. Pass 2 finds the biggest value that is **not equal** to it.
+
+```cpp
+int getSecondLargest(vector<int>& arr) {
+    int largest = arr[0];
+    for (int i = 1; i < arr.size(); i++)   // pass 1: the largest
+        if (arr[i] > largest) largest = arr[i];
+
+    int second = -1;
+    for (int i = 0; i < arr.size(); i++)   // pass 2: biggest value != largest
+        if (arr[i] != largest && arr[i] > second) second = arr[i];
+    return second;
+}
+```
+
+**Why O(n):** two separate linear scans, 2n steps. Starting `second` at `-1` works because all values are positive here, and `-1` doubles as the "none" answer.
+
+</Approach>
+
+<Approach name="One pass, keep the top two" level="optimal" time="O(n)" space="O(1)">
+
+Do both jobs in the same loop. Each element `x` falls into one of three cases:
+
+1. `x > largest`: the old largest becomes second, `x` becomes largest.
+2. `largest > x > second`: `x` becomes the new second.
+3. Otherwise (`x == largest` or `x ≤ second`): ignore it.
+
+```cpp
+int getSecondLargest(vector<int>& arr) {
+    int largest = -1, second = -1;         // values are >= 1, so -1 means "none yet"
+    for (int x : arr) {
+        if (x > largest) {                 // new champion: old one drops to second
+            second = largest;
+            largest = x;
+        } else if (x < largest && x > second) {
+            second = x;                    // between second and largest
+        }
+    }
+    return second;
+}
+```
+
+**Why O(n):** one pass, at most two comparisons per element.
+
+</Approach>
+
+## Dry run
+
+`arr = [1, 5, 3, 4]` (one-pass version)
+
+| x | case | largest | second |
+|---|---|---|---|
+| start | | −1 | −1 |
+| 1 | `x > largest` | 1 | −1 |
+| 5 | `x > largest` | 5 | 1 |
+| 3 | `5 > 3 > 1` | 5 | 3 |
+| 4 | `5 > 4 > 3` | 5 | **4** |
+
+Answer: `4`. Notice that 4 never beat the largest, yet it still had to update `second`. That is case 2.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Sort + walk | O(n log n) | O(1) |
+| Two passes | O(n) (2n steps) | O(1) |
+| **One pass** | **O(n)** (n steps) | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Missing case 2:** my note's one-pass idea only says "when something beats the largest, the old largest becomes second". That misses values that land **between** second and largest: `[1, 5, 3, 4]` would return 1 instead of 4. The `else if` branch fixes it.
+- **Duplicates of the max:** without `x < largest` in case 2, `[10, 5, 10]` sets `second = 10`. Use strict comparisons.
+- **All equal / one element:** `second` never changes from `-1`, which is the required answer.
+- **Negative values:** if your version allows them, `-1` is no longer a safe "none" marker. Use `INT_MIN` and translate it to the required answer at the end.
+
+## Related
+
+- [Largest Element in an Array](/arrays/basics/largest-element-in-an-array/): the one-variable version
+- [Third Maximum Number](https://leetcode.com/problems/third-maximum-number/): three slots, falls back to the max
+- [Kth Largest Element in an Array](https://leetcode.com/problems/kth-largest-element-in-an-array/): general k, use a min-heap of size k

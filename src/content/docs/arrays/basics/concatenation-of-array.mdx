@@ -1,0 +1,106 @@
+---
+title: Concatenation of Array
+description: Build an array of length 2n that is nums followed by nums again. Appending twice, and filling both halves in one indexed loop.
+lc: 1929
+link: https://leetcode.com/problems/concatenation-of-array/
+difficulty: easy
+pattern: Index arithmetic
+tags: [array, simulation]
+time: O(n)
+space: O(n)
+sidebar:
+  order: 9
+source: [neetcode 250/arrays/Concatenation of Array.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Given `nums` of length `n`, return an array `ans` of length `2n` where `ans[i] = nums[i]` and `ans[i + n] = nums[i]` for every `0 ≤ i < n`. In words: `nums` written twice, back to back.
+
+- `1 ≤ n ≤ 1000`, `1 ≤ nums[i] ≤ 1000`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[1, 2, 1]` | `[1, 2, 1, 1, 2, 1]` | the array, then the array again |
+| `[1, 3, 2, 1]` | `[1, 3, 2, 1, 1, 3, 2, 1]` | same |
+| `[5]` | `[5, 5]` | one element, twice |
+
+## Intuition
+
+Like photocopying one page onto the left and right half of a double sheet: the value at position `i` on the left appears at position `i + n` on the right.
+
+> **One loop, two writes: `ans[i]` and `ans[i + n]`.**
+
+Nothing to optimise beyond O(n): the output itself has 2n values, so writing it takes at least 2n steps.
+
+## Approaches
+
+<Approach name="Append the array twice" time="O(n)" space="O(n)">
+
+Easy to read: loop over `nums` two times, pushing each value.
+
+```cpp
+vector<int> getConcatenation(vector<int>& nums) {
+    vector<int> ans;
+    for (int round = 0; round < 2; round++)    // copy the whole array twice
+        for (int x : nums) ans.push_back(x);
+    return ans;
+}
+```
+
+**Why O(n):** 2n pushes. `push_back` may resize the vector a few times; calling `ans.reserve(2 * nums.size())` first avoids that.
+
+</Approach>
+
+<Approach name="Pre-size, fill both halves" level="optimal" time="O(n)" space="O(n)">
+
+From my notes. Allocate `2n` once, then each `i` fills its cell in both halves.
+
+```cpp
+vector<int> getConcatenation(vector<int>& nums) {
+    int n = nums.size();
+    vector<int> ans(2 * n);
+    for (int i = 0; i < n; i++) {
+        ans[i] = nums[i];          // first copy
+        ans[i + n] = nums[i];      // second copy, n places later
+    }
+    return ans;
+}
+```
+
+**Why O(n):** n iterations, two writes each. Space O(n) is the output itself (2n cells), which the problem requires.
+
+</Approach>
+
+## Dry run
+
+`nums = [1, 2, 1]`, `n = 3`, `ans = [_, _, _, _, _, _]`
+
+| i | nums[i] | writes | ans after |
+|---|---|---|---|
+| 0 | 1 | ans[0], ans[3] | `[1,_,_,1,_,_]` |
+| 1 | 2 | ans[1], ans[4] | `[1,2,_,1,2,_]` |
+| 2 | 1 | ans[2], ans[5] | `[1,2,1,1,2,1]` |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Append twice | O(n) | O(n) output |
+| **Pre-size + index** | **O(n)** | **O(n)** output |
+
+## Edge cases & mistakes
+
+- **Writing to `ans[i + n]` on an empty `vector<int> ans;`:** out of bounds. Either size it as `2 * n` up front or use `push_back`, not a mix.
+- Calling `nums.size()` inside the loop is fine; storing it in `n` keeps the `i + n` line easy to read.
+- STL version: `ans = nums; ans.insert(ans.end(), nums.begin(), nums.end());`.
+
+## Related
+
+- [Shuffle the Array](https://leetcode.com/problems/shuffle-the-array/): index arithmetic between two halves
+- [Rotate Array](/arrays/basics/rotate-array/): thinking of the array as a circle (`i % n`)
+- [Next Greater Element II](https://leetcode.com/problems/next-greater-element-ii/): "concatenate the array with itself" as a trick for circular arrays

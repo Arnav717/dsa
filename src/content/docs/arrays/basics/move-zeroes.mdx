@@ -1,0 +1,119 @@
+---
+title: Move Zeroes
+description: Push every 0 to the end while keeping the other values in order, in place. A temp array, then the one-pass two-pointer swap.
+lc: 283
+link: https://leetcode.com/problems/move-zeroes/
+difficulty: easy
+pattern: Two pointers (read / write)
+tags: [array, two-pointers]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 7
+source: [arrays/easy/Move all zeros to end.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+Move all `0`s in `nums` to the end. The **non-zero values must keep their relative order**. Do it in place, without making a copy of the array.
+
+- `1 ≤ n ≤ 10⁴`, values fit in `int` (negatives allowed).
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[0, 1, 0, 3, 12]` | `[1, 3, 12, 0, 0]` | 1, 3, 12 keep their order; the two zeros go last |
+| `[0]` | `[0]` | nothing to move |
+| `[4, 0, -2, 0, 0, 5]` | `[4, -2, 5, 0, 0, 0]` | negatives are non-zero too |
+
+## Intuition
+
+Think of a bus with empty seats (zeros) scattered among passengers. The driver asks every passenger to move to the **front-most free seat**, in the order they are sitting. When everyone has moved, all the empty seats are at the back.
+
+`j` is "the front-most free seat". `i` walks over everyone. Each passenger (non-zero) swaps into seat `j`, and `j` moves one seat back.
+
+> **Invariant: everything left of `j` is non-zero and in original order; everything between `j` and `i` is zero.**
+
+## Approaches
+
+<Approach name="Collect non-zeros, then pad with zeros" level="brute" time="O(n)" space="O(n)">
+
+Copy the non-zeros into `temp` in order, write them back to the front, and fill the remaining cells with 0.
+
+```cpp
+void moveZeroes(vector<int>& nums) {
+    vector<int> temp;
+    for (int x : nums)
+        if (x != 0) temp.push_back(x);       // keep non-zeros in order
+    for (int i = 0; i < nums.size(); i++)
+        nums[i] = i < temp.size() ? temp[i] : 0;   // then fill the rest with 0
+}
+```
+
+**Why O(n) space:** `temp` can hold up to n values. Time O(n): two passes. Correct, but the problem asks for in place.
+
+</Approach>
+
+<Approach name="Two pointers with swap" level="optimal" time="O(n)" space="O(1)">
+
+`j` = where the next non-zero goes. Walk `i` over the array; whenever `nums[i]` is non-zero, swap it into `nums[j]` and move `j` forward. The swap sends the zero that was at `j` back to position `i`.
+
+```cpp
+void moveZeroes(vector<int>& nums) {
+    int j = 0;                               // next slot for a non-zero
+    for (int i = 0; i < nums.size(); i++) {
+        if (nums[i] != 0) {
+            swap(nums[i], nums[j]);
+            j++;
+        }
+    }
+}
+```
+
+**Why O(n):** one pass, at most one swap per element, no extra array.
+**Why order is kept:** non-zeros are placed at `j` in the same order `i` meets them.
+
+</Approach>
+
+## Visualize it
+
+Grey = finished non-zero prefix, blue = `i`, orange = the zero at `j` that gets swapped out, red = a zero being skipped.
+
+<Stepper client:visible trace="move-zeroes" />
+
+## Dry run
+
+`nums = [0, 1, 0, 3, 12]` (from my notes)
+
+| i | nums[i] | non-zero? | swap | array after | j |
+|---|---|---|---|---|---|
+| 0 | 0 | no | | `[0,1,0,3,12]` | 0 |
+| 1 | 1 | yes | nums[1] ↔ nums[0] | `[1,0,0,3,12]` | 1 |
+| 2 | 0 | no | | `[1,0,0,3,12]` | 1 |
+| 3 | 3 | yes | nums[3] ↔ nums[1] | `[1,3,0,0,12]` | 2 |
+| 4 | 12 | yes | nums[4] ↔ nums[2] | `[1,3,12,0,0]` | 3 |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Temp array | O(n) | O(n) |
+| **Two pointers + swap** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **No zeros:** `i == j` every time, each swap is with itself. Correct, just a few wasted swaps (add `if (i != j)` to skip them).
+- **All zeros:** `j` never moves; nothing changes.
+- **Swapping with the next zero you find instead of `j`:** easy to lose the order. Keep `j` as the single write position.
+- A two-pass variant also works: copy non-zeros forward (`nums[j++] = nums[i]`), then fill `nums[j..n-1]` with 0. Same O(n), more writes when zeros are few.
+
+## Related
+
+- [Remove Element](/arrays/basics/remove-element/): same read/write idea, removed values don't need to be kept
+- [Remove Duplicates from Sorted Array](/arrays/basics/remove-duplicates-from-sorted-array/): read/write with a different keep rule
+- [Sort Colors](https://leetcode.com/problems/sort-colors/): three groups instead of two (Dutch national flag)
+- [Sort Array By Parity](https://leetcode.com/problems/sort-array-by-parity/): evens first, same swap pattern

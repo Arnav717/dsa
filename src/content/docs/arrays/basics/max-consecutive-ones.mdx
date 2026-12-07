@@ -1,0 +1,114 @@
+---
+title: Max Consecutive Ones
+description: Length of the longest run of 1s in a binary array. Checking every start, then one pass with a running counter.
+lc: 485
+link: https://leetcode.com/problems/max-consecutive-ones/
+difficulty: easy
+pattern: Linear scan, running counter
+tags: [array]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 12
+source: [arrays/easy/Maximum Consecutive Ones.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+`nums` contains only `0`s and `1`s. Return the length of the longest block of **consecutive** `1`s.
+
+- `1 ≤ n ≤ 10⁵`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[1,1,0,1,1,1]` | `3` | the last three 1s |
+| `[1,0,1,1,0,1]` | `2` | the middle pair |
+| `[0,0]` | `0` | no 1s at all |
+
+## Intuition
+
+Like counting a streak on a habit tracker: each day you do the habit, the streak grows by one; miss a day and it drops back to 0. Your record is the biggest the streak ever got.
+
+> **`count` = current streak, reset to 0 on a 0. `best = max(best, count)`.**
+
+## Approaches
+
+<Approach name="Every start, extend" level="brute" time="O(n²)" space="O(1)">
+
+From each index, count how many 1s follow.
+
+```cpp
+int findMaxConsecutiveOnes(vector<int>& nums) {
+    int n = nums.size(), best = 0;
+    for (int i = 0; i < n; i++) {            // a run starting at i
+        int len = 0;
+        while (i + len < n && nums[i + len] == 1) len++;
+        best = max(best, len);
+    }
+    return best;
+}
+```
+
+**Why O(n²):** an all-ones array makes each start walk to the end.
+
+</Approach>
+
+<Approach name="One pass, running counter" level="optimal" time="O(n)" space="O(1)">
+
+From my notes.
+
+```cpp
+int findMaxConsecutiveOnes(vector<int>& nums) {
+    int best = 0, count = 0;                 // count = length of the current run
+    for (int x : nums) {
+        if (x == 1) {
+            count++;
+            best = max(best, count);
+        } else {
+            count = 0;                       // a 0 breaks the run
+        }
+    }
+    return best;
+}
+```
+
+**Why O(n):** one pass, O(1) work per element.
+**Why update `best` inside the `if`:** a run that reaches the end of the array is never followed by a 0, so updating only on a 0 would miss it.
+
+</Approach>
+
+## Dry run
+
+`nums = [1, 1, 0, 1, 1, 1]`
+
+| i | nums[i] | count | best |
+|---|---|---|---|
+| 0 | 1 | 1 | 1 |
+| 1 | 1 | 2 | 2 |
+| 2 | 0 | 0 | 2 |
+| 3 | 1 | 1 | 2 |
+| 4 | 1 | 2 | 2 |
+| 5 | 1 | 3 | **3** |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every start | O(n²) | O(1) |
+| **Running counter** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Run at the very end:** only works if `best` is updated on every 1 (or once more after the loop).
+- **No 1s:** returns 0.
+- **All 1s:** returns n.
+
+## Related
+
+- [Max Consecutive Ones III](https://leetcode.com/problems/max-consecutive-ones-iii/): you may flip up to k zeros, sliding window
+- [Longest Continuous Increasing Subsequence](https://leetcode.com/problems/longest-continuous-increasing-subsequence/): same streak counter, different condition
+- [Largest Element in an Array](/arrays/basics/largest-element-in-an-array/): the running maximum on its own

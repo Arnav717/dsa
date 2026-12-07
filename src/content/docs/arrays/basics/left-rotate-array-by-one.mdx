@@ -1,0 +1,134 @@
+---
+title: Left Rotate Array by One
+description: Shift every element one place left and move the first element to the end, in place. A copy into a new array, then the in-place shift with one saved value; also the right-rotation mirror.
+link: https://takeuforward.org/data-structure/left-rotate-the-array-by-one/
+gfg: https://www.geeksforgeeks.org/problems/cyclically-rotate-an-array-by-one2614/1
+difficulty: easy
+pattern: In-place shift
+tags: [array]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 5
+source: [arrays/easy/Left rotate an array by one.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Rotate `arr` **left by one place**: every element moves one index to the left, and the first element wraps around to the last index. Change the array in place.
+
+- `1 ≤ n ≤ 10⁵`.
+- The mirror version (GeeksforGeeks "Cyclically rotate an array by one") rotates **right**: the last element wraps to the front. Both are covered below.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[1, 2, 3, 4, 5]` | `[2, 3, 4, 5, 1]` | 1 leaves the front and goes to the back |
+| `[7, 8]` | `[8, 7]` | two elements swap |
+| `[3]` | `[3]` | one element rotates onto itself |
+
+Right rotation of `[1, 2, 3, 4, 5]` gives `[5, 1, 2, 3, 4]`.
+
+## Intuition
+
+Think of a queue at a ticket counter where the first person, after being served, walks to the **back** of the line. Everyone else steps one place forward.
+
+The only thing that can go wrong is losing the first person: once `arr[1]` is copied into `arr[0]`, the old `arr[0]` is overwritten. So **save it first**, shift everyone, and put it at the end.
+
+> **`first = arr[0]`; shift `arr[1..n-1]` one step left; `arr[n-1] = first`.**
+
+## Approaches
+
+<Approach name="Copy into a new array" level="brute" time="O(n)" space="O(n)">
+
+Build the rotated order in a second array, then copy it back.
+
+```cpp
+void leftRotateByOne(vector<int>& arr) {
+    int n = arr.size();
+    if (n == 0) return;
+    vector<int> temp(n);
+    for (int i = 1; i < n; i++) temp[i - 1] = arr[i];   // everyone one seat left
+    temp[n - 1] = arr[0];                               // first goes to the back
+    arr = temp;
+}
+```
+
+**Why O(n) space:** the whole second array. Time is O(n) for the fill plus O(n) for the copy back.
+
+</Approach>
+
+<Approach name="Shift in place with one saved value" level="optimal" time="O(n)" space="O(1)">
+
+Save `arr[0]`, move each element one step left **from left to right** (so every value is read before it is overwritten), then place the saved value at the end.
+
+```cpp
+void leftRotateByOne(vector<int>& arr) {
+    int n = arr.size();
+    if (n == 0) return;
+    int first = arr[0];              // save it before it gets overwritten
+    for (int i = 1; i < n; i++)
+        arr[i - 1] = arr[i];         // shift left
+    arr[n - 1] = first;
+}
+```
+
+**Why O(n):** n − 1 moves plus one write. Only one extra variable.
+
+</Approach>
+
+<Approach name="Mirror: rotate right by one" time="O(n)" space="O(1)">
+
+From my notes. Save the **last** element, shift **from right to left** (now the cell to the right is the one that gets overwritten, so we must walk backwards), and put the saved value at index 0.
+
+```cpp
+void rightRotateByOne(vector<int>& arr) {
+    int n = arr.size();
+    if (n == 0) return;
+    int last = arr[n - 1];           // save the last one
+    for (int i = n - 1; i > 0; i--)  // go backwards so nothing is overwritten early
+        arr[i] = arr[i - 1];
+    arr[0] = last;
+}
+```
+
+**Why the direction flips:** in a left shift we write to `i − 1` after reading `i`, so going left-to-right is safe. In a right shift we write to `i` from `i − 1`; going left-to-right would copy `arr[0]` into every cell.
+
+</Approach>
+
+## Dry run
+
+Left rotate `arr = [1, 2, 3, 4, 5]`, `first = 1`
+
+| step | write | array after |
+|---|---|---|
+| i = 1 | arr[0] = 2 | `[2, 2, 3, 4, 5]` |
+| i = 2 | arr[1] = 3 | `[2, 3, 3, 4, 5]` |
+| i = 3 | arr[2] = 4 | `[2, 3, 4, 4, 5]` |
+| i = 4 | arr[3] = 5 | `[2, 3, 4, 5, 5]` |
+| end | arr[4] = first = 1 | `[2, 3, 4, 5, 1]` |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Temp array | O(n) | O(n) |
+| **Shift in place** | **O(n)** | **O(1)** |
+| Right rotate (mirror) | O(n) | O(1) |
+
+## Edge cases & mistakes
+
+- **Not saving `arr[0]` first:** the first value is lost after the first write.
+- **Wrong loop direction** for the right rotation (see above): every cell becomes `arr[0]`.
+- **n = 1:** the loop does not run and the value is written back onto itself.
+- **Empty array:** `arr[0]` would be out of bounds, hence the `n == 0` guard.
+- STL one-liner: `rotate(arr.begin(), arr.begin() + 1, arr.end())`.
+
+## Related
+
+- [Rotate Array](/arrays/basics/rotate-array/): rotate by k places with the reversal trick
+- [Check if Array Is Sorted and Rotated](/arrays/basics/check-if-array-is-sorted-and-rotated/): recognise a rotated sorted array
+- [Rotate List](https://leetcode.com/problems/rotate-list/): the same rotation on a linked list

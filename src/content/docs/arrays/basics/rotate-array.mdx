@@ -1,0 +1,146 @@
+---
+title: Rotate Array
+description: Rotate an array to the right by k steps in place. Rotating one step k times, a temp buffer for the last k elements, and the three-reversal trick.
+lc: 189
+link: https://leetcode.com/problems/rotate-array/
+difficulty: medium
+pattern: Reversal trick
+tags: [array, two-pointers, math]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 6
+source: [arrays/easy/Rotate by D places.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Rotate `nums` to the **right** by `k` steps, in place: the last `k` elements move to the front, everything else shifts right by `k`.
+
+- `1 ≤ n ≤ 10⁵`, `0 ≤ k ≤ 10⁵`. Note that `k` can be **larger than n**.
+- Follow-up: do it with O(1) extra space.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `nums = [1,2,3,4,5,6,7], k = 3` | `[5,6,7,1,2,3,4]` | last three (5, 6, 7) move to the front |
+| `nums = [-1,-100,3,99], k = 2` | `[3,99,-1,-100]` | last two move to the front |
+| `nums = [1,2], k = 5` | `[2,1]` | 5 % 2 = 1 step |
+| `nums = [1,2,3], k = 3` | `[1,2,3]` | a full circle changes nothing |
+
+## Intuition
+
+Picture people sitting around a round table. Rotating by `n` puts everyone back in their own seat, so only `k % n` steps ever matter. That's the first line of every solution.
+
+Now the trick. Rotating right by `k` means the array is two blocks, `A` (first `n − k`) and `B` (last `k`), and we want `B A` instead of `A B`.
+
+- Reverse the **whole** array: `A B` becomes `rev(B) rev(A)`. The blocks are in the right place but each is backwards.
+- Reverse each block on its own to fix it: `B A`.
+
+> **Right rotate by k = reverse all, reverse first k, reverse the rest.**
+
+## Approaches
+
+<Approach name="Rotate by one, k times" level="brute" time="O(n·k)" space="O(1)">
+
+Use the right-rotate-by-one routine `k % n` times.
+
+```cpp
+void rotate(vector<int>& nums, int k) {
+    int n = nums.size();
+    k %= n;
+    for (int step = 0; step < k; step++) {   // rotate right by one, k times
+        int last = nums[n - 1];
+        for (int i = n - 1; i > 0; i--) nums[i] = nums[i - 1];
+        nums[0] = last;
+    }
+}
+```
+
+**Why O(n·k):** each single rotation moves all n elements. With n and k near 10⁵ that is 10¹⁰ moves: too slow.
+
+</Approach>
+
+<Approach name="Save the last k in a buffer" level="better" time="O(n)" space="O(k)">
+
+Copy the last `k` elements out, slide the first `n − k` elements right by `k` (walk from the back so nothing is overwritten before it is read), then drop the saved block into the front.
+
+```cpp
+void rotate(vector<int>& nums, int k) {
+    int n = nums.size();
+    k %= n;
+    vector<int> temp(nums.end() - k, nums.end());   // last k elements
+    for (int i = n - 1; i >= k; i--)                // shift the rest right by k
+        nums[i] = nums[i - k];
+    for (int i = 0; i < k; i++)                     // put the saved ones in front
+        nums[i] = temp[i];
+}
+```
+
+**Why O(n):** k copies out, n − k shifts, k copies back: n + k steps. Space O(k) for the buffer.
+
+</Approach>
+
+<Approach name="Three reversals" level="optimal" time="O(n)" space="O(1)">
+
+```cpp
+void rotate(vector<int>& nums, int k) {
+    int n = nums.size();
+    k %= n;                                      // k = n is a full circle
+    reverse(nums.begin(), nums.end());           // whole array
+    reverse(nums.begin(), nums.begin() + k);     // first k
+    reverse(nums.begin() + k, nums.end());       // the rest
+}
+```
+
+**Why O(n):** the whole reverse touches n elements, the two block reverses touch k and n − k: 2n swaps-worth of work in total, no extra array.
+
+**Left rotation by d** (what my note's step list describes) uses the same pieces in the opposite order: reverse the first `d`, reverse the rest, then reverse the whole array.
+
+```cpp
+void rotateLeft(vector<int>& nums, int d) {
+    int n = nums.size();
+    d %= n;
+    reverse(nums.begin(), nums.begin() + d);     // first d
+    reverse(nums.begin() + d, nums.end());       // the rest
+    reverse(nums.begin(), nums.end());           // whole array
+}
+```
+
+</Approach>
+
+## Dry run
+
+`nums = [1, 2, 3, 4, 5, 6, 7]`, `k = 3`
+
+| step | what | array |
+|---|---|---|
+| 0 | start (`k % 7 = 3`) | `[1, 2, 3, 4, 5, 6, 7]` |
+| 1 | reverse all | `[7, 6, 5, 4, 3, 2, 1]` |
+| 2 | reverse first 3 | `[5, 6, 7, 4, 3, 2, 1]` |
+| 3 | reverse last 4 | `[5, 6, 7, 1, 2, 3, 4]` |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| One step, k times | O(n·k) | O(1) |
+| Buffer of k | O(n) | O(k) |
+| **Three reversals** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **k ≥ n:** forgetting `k %= n` makes `nums.begin() + k` run past the end (crash or garbage). `k = 9, n = 7` is really `k = 2`.
+- **k = 0 or k = n:** all reversals undo each other; the array is unchanged.
+- **Direction mix-up:** my note's brute force and its 3-step list describe a **left** rotation (reverse first d, then rest, then whole), while its code solves LC 189, a **right** rotation (whole first). Both are correct for their own direction; using the left order on LC 189 rotates the wrong way.
+- **Shifting in the wrong direction** in the buffer approach: moving right by k must walk from the back.
+
+## Related
+
+- [Left Rotate Array by One](/arrays/basics/left-rotate-array-by-one/): the single-step version
+- [Rotate String](https://leetcode.com/problems/rotate-string/): is one string a rotation of another
+- [Reverse Words in a String](https://leetcode.com/problems/reverse-words-in-a-string/): the same reverse-all-then-reverse-parts idea
+- [Rotate List](https://leetcode.com/problems/rotate-list/): rotation on a linked list
