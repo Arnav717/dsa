@@ -2,6 +2,8 @@
 /** Lists every problem page of a topic, grouped by pattern, in sidebar order. */
 import { getCollection } from 'astro:content';
 import { TOPICS } from '../../data/topics.mjs';
+import { CAPGEMINI } from '../../data/capgemini.mjs';
+const isCap = (lc?: number) => Boolean(lc && (CAPGEMINI as Record<number, unknown>)[lc]);
 interface Props { topic: string }
 const t = TOPICS.find((x) => x.slug === Astro.props.topic)!;
 const all = (await getCollection('docs')).filter((e) => e.id.startsWith(t.slug + '/') && e.id.split('/').length === 3);
@@ -23,7 +25,7 @@ const groups = t.groups
 			<tbody>
 				{g.items.map((e) => (
 					<tr>
-						<td><a href={`/${e.id}/`}>{e.data.title}</a>{e.data.amazon && <span title="Amazon tagged" class="star"> ★</span>}</td>
+						<td><a href={`/${e.id}/`}>{e.data.title}</a>{e.data.amazon && <span title="Amazon tagged" class="star"> ★</span>}{isCap(e.data.lc) && <span title="Capgemini OA list" class="capt"> ◆</span>}</td>
 						<td>{e.data.difficulty ? <span class={`d-${e.data.difficulty}`}>{e.data.difficulty}</span> : <span class="muted">concept</span>}</td>
 						<td class="mono">{e.data.time ?? ''}</td>
 						<td>{e.data.link ? <a href={e.data.link} target="_blank" rel="noopener">{e.data.lc ? `LC ${e.data.lc}` : 'link'} ↗︎</a> : ''}</td>
@@ -37,5 +39,6 @@ const groups = t.groups
 	.tg h3 { margin-top: 2rem; }
 	.mono { font-family: var(--sl-font-mono); font-size: 0.8rem; color: var(--sd-dim); white-space: nowrap; }
 	.star { color: #ffb86b; }
+	.capt { color: #6ab7ff; }
 	.muted, .empty { color: var(--sd-faint); }
 </style>

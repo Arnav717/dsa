@@ -2,6 +2,8 @@
 /** Every problem on the site, filterable on the client. */
 import { getCollection } from 'astro:content';
 import { TOPICS } from '../../data/topics.mjs';
+import { CAPGEMINI } from '../../data/capgemini.mjs';
+const capOf = (lc?: number) => (lc ? (CAPGEMINI as Record<number, { tier: string }>)[lc] : undefined);
 const rank = new Map(TOPICS.map((t, i) => [t.slug, i]));
 const rows = (await getCollection('docs'))
 	.filter((e) => e.data.difficulty)
@@ -23,6 +25,7 @@ const rows = (await getCollection('docs'))
 			<option value="">Any level</option><option>easy</option><option>medium</option><option>hard</option>
 		</select>
 		<label><input type="checkbox" data-amz /> ★ Amazon</label>
+		<label><input type="checkbox" data-cap /> ◆ Capgemini</label>
 		<label><input type="checkbox" data-todo /> Hide solved</label>
 		<span class="count" data-count></span>
 	</div>
@@ -30,9 +33,9 @@ const rows = (await getCollection('docs'))
 		<thead><tr><th></th><th>Problem</th><th>Topic · pattern</th><th>Level</th><th>Best</th><th>Link</th></tr></thead>
 		<tbody>
 			{rows.map(({ e, topic, t, g }) => (
-				<tr data-row data-topic={topic} data-diff={e.data.difficulty} data-amz={e.data.amazon ? '1' : ''} data-path={`/${e.id}/`} data-text={`${e.data.title} ${e.data.lc ?? ''} ${(e.data.tags ?? []).join(' ')} ${e.data.pattern ?? ''}`.toLowerCase()}>
+				<tr data-row data-topic={topic} data-diff={e.data.difficulty} data-amz={e.data.amazon ? '1' : ''} data-cap={capOf(e.data.lc) ? '1' : ''} data-path={`/${e.id}/`} data-text={`${e.data.title} ${e.data.lc ?? ''} ${(e.data.tags ?? []).join(' ')} ${e.data.pattern ?? ''}`.toLowerCase()}>
 					<td class="tick" data-tick></td>
-					<td><a href={`/${e.id}/`}>{e.data.title}</a>{e.data.amazon && <span class="star" title="Amazon tagged"> ★</span>}</td>
+					<td><a href={`/${e.id}/`}>{e.data.title}</a>{e.data.amazon && <span class="star" title="Amazon tagged"> ★</span>}{capOf(e.data.lc) && <span class="capt" title={`Capgemini · ${capOf(e.data.lc)!.tier}`}> ◆</span>}</td>
 					<td class="dim">{t?.short}{g ? ` · ${g.name}` : ''}</td>
 					<td><span class={`d d-${e.data.difficulty}`}>{e.data.difficulty}</span></td>
 					<td class="mono">{e.data.time ?? ''}</td>
@@ -45,7 +48,7 @@ const rows = (await getCollection('docs'))
 <script>
 	const $ = <T extends Element>(s: string) => document.querySelector<T>(s)!;
 	const q = $<HTMLInputElement>('[data-q]'), tp = $<HTMLSelectElement>('[data-topic]'), df = $<HTMLSelectElement>('[data-diff]');
-	const amz = $<HTMLInputElement>('[data-amz]'), todo = $<HTMLInputElement>('[data-todo]'), count = $<HTMLElement>('[data-count]');
+	const amz = $<HTMLInputElement>('[data-amz]'), cap = $<HTMLInputElement>('[data-cap]'), todo = $<HTMLInputElement>('[data-todo]'), count = $<HTMLElement>('[data-count]');
 	const rows = [...document.querySelectorAll<HTMLTableRowElement>('[data-row]')];
 	const done = new Set<string>(JSON.parse(localStorage.getItem('dsa-done') || '[]'));
 	rows.forEach((r) => { if (done.has(r.dataset.path!)) r.querySelector('[data-tick]')!.textContent = '✓'; });
@@ -53,13 +56,13 @@ const rows = (await getCollection('docs'))
 		const s = q.value.trim().toLowerCase();
 		let n = 0;
 		for (const r of rows) {
-			const ok = (!s || r.dataset.text!.includes(s)) && (!tp.value || r.dataset.topic === tp.value) && (!df.value || r.dataset.diff === df.value) && (!amz.checked || r.dataset.amz === '1') && (!todo.checked || !done.has(r.dataset.path!));
+			const ok = (!s || r.dataset.text!.includes(s)) && (!tp.value || r.dataset.topic === tp.value) && (!df.value || r.dataset.diff === df.value) && (!amz.checked || r.dataset.amz === '1') && (!cap.checked || r.dataset.cap === '1') && (!todo.checked || !done.has(r.dataset.path!));
 			r.hidden = !ok;
 			if (ok) n++;
 		}
 		count.textContent = `${n} of ${rows.length}`;
 	}
-	[q, tp, df, amz, todo].forEach((el) => el.addEventListener('input', apply));
+	[q, tp, df, amz, cap, todo].forEach((el) => el.addEventListener('input', apply));
 	apply();
 </script>
 <style>
@@ -78,6 +81,7 @@ const rows = (await getCollection('docs'))
 	.dim { color: var(--sd-dim); }
 	.mono { font-family: var(--sl-font-mono); font-size: 0.8rem; color: var(--sd-dim); white-space: nowrap; }
 	.star { color: #ffb86b; }
+	.capt { color: #6ab7ff; }
 	.d-easy { color: var(--sd-green); } .d-medium { color: var(--sd-amber); } .d-hard { color: var(--sd-red); }
 	a.ext { color: var(--sd-dim); }
 	@media (max-width: 50rem) { table { display: block; overflow-x: auto; } }

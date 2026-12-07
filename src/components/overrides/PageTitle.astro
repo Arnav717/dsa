@@ -1,6 +1,7 @@
 ---
 import Default from '@astrojs/starlight/components/PageTitle.astro';
 import { TOPICS } from '../../data/topics.mjs';
+import { CAPGEMINI } from '../../data/capgemini.mjs';
 
 const route = Astro.locals.starlightRoute;
 const d = route.entry.data as {
@@ -24,6 +25,7 @@ const host = (u: string) => {
 	if (h.includes('takeuforward')) return 'takeUforward';
 	return h;
 };
+const cap = d.lc ? (CAPGEMINI as Record<number, { tier: string; flag: string }>)[d.lc] : undefined;
 const isProblem = Boolean(d.link || d.difficulty);
 ---
 
@@ -40,6 +42,7 @@ const isProblem = Boolean(d.link || d.difficulty);
 			{d.lc && <span class="chip mono">LC {d.lc}</span>}
 			{d.pattern && <span class="chip">{d.pattern}</span>}
 			{d.amazon && <span class="chip amz" title="Amazon tagged">★ Amazon</span>}
+			{cap && <span class="chip cap" title={`Capgemini OA list · ${cap.tier}${cap.flag ? ' · ' + cap.flag : ''}`}>◆ Capgemini</span>}
 			{d.time && <span class="chip mono" title="Best time complexity">T {d.time}</span>}
 			{d.space && <span class="chip mono" title="Best space complexity">S {d.space}</span>}
 		</div>
@@ -85,6 +88,7 @@ const isProblem = Boolean(d.link || d.difficulty);
 	.lvl.medium { color: var(--sd-amber); border-color: #5a3f10; }
 	.lvl.hard { color: var(--sd-red); border-color: #5c2426; }
 	.amz { color: #ffb86b; border-color: #5a3f10; }
+	.cap { color: #6ab7ff; border-color: #1d3a5c; }
 	.links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 	.links a { display: inline-flex; align-items: center; gap: 0.35rem; height: 2.125rem; padding: 0 0.85rem; border-radius: 6px; font-size: 0.8125rem; font-weight: 500; text-decoration: none; border: 1px solid var(--sd-line-strong); color: var(--sd-white); }
 	.links a.solve { background: var(--sd-white); color: var(--sd-bg); border-color: var(--sd-white); }
