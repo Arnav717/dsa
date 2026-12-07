@@ -1,0 +1,147 @@
+---
+title: Squares of a Sorted Array
+description: Square every number of a sorted array and return the squares sorted. Square-and-sort, split into negatives and positives and merge, then two pointers filling from the back.
+lc: 977
+link: https://leetcode.com/problems/squares-of-a-sorted-array/
+difficulty: easy
+pattern: Two pointers (opposite ends)
+tags: [array, two-pointers, sorting]
+time: O(n)
+space: O(1) extra (output only)
+sidebar:
+  order: 5
+source: [sliding-window and 2-pointer/2 pointer/Squares of sorted array.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+`nums` is sorted in non-decreasing order and may contain negative numbers. Return a new array with the **square** of every number, also sorted in non-decreasing order.
+
+- `1 ≤ n ≤ 10⁴`, `−10⁴ ≤ nums[i] ≤ 10⁴` (squares fit in `int`).
+- Follow-up: do it in O(n) instead of O(n log n).
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[-4,-1,0,3,10]` | `[0,1,9,16,100]` | squares are `[16,1,0,9,100]`, then sorted |
+| `[-7,-3,2,3,11]` | `[4,9,9,49,121]` | −3 and 3 both give 9 |
+| `[1,2,3]` | `[1,4,9]` | no negatives: order stays |
+
+## Intuition
+
+Squaring forgets the sign, so what matters is the **distance from zero**. On a sorted array, the numbers farthest from zero sit at the two **ends**: big negatives on the left, big positives on the right. The smallest squares are somewhere in the middle, near zero.
+
+So the biggest square is always at one of the two ends. Compare the two ends, take the bigger square, and write it at the **back** of the answer. Then move that pointer inward and repeat.
+
+> **Largest square = max(nums[l]², nums[r]²). Fill the result from right to left.**
+
+My note's observation is the same thing seen from the other side: squares of the negatives come out in **decreasing** order, squares of the non-negatives in **increasing** order. Two sorted lists → merge them.
+
+## Approaches
+
+<Approach name="Square, then sort" level="brute" time="O(n log n)" space="O(1) extra">
+
+Replace every number by its square and sort.
+
+```cpp
+vector<int> sortedSquares(vector<int>& nums) {
+    for (int& x : nums) x = x * x;
+    sort(nums.begin(), nums.end());
+    return nums;
+}
+```
+
+**Why O(n log n):** the sort. It ignores that the input was already sorted.
+
+</Approach>
+
+<Approach name="Split negatives and non-negatives, merge" level="better" time="O(n)" space="O(n)">
+
+From my note: put the negatives in one list and the rest in another. Read the negatives **backwards** (−1 before −4) so their squares increase; the non-negatives already increase. Merge the two increasing lists like in merge sort.
+
+```cpp
+vector<int> sortedSquares(vector<int>& nums) {
+    vector<int> neg, pos;
+    for (int x : nums) {
+        if (x < 0) neg.push_back(x);
+        else pos.push_back(x);
+    }
+    vector<int> res;
+    int m = neg.size() - 1, p = 0;          // m walks neg backwards: -1 before -4
+    while (m >= 0 && p < pos.size()) {
+        if (neg[m] * neg[m] <= pos[p] * pos[p]) { res.push_back(neg[m] * neg[m]); m--; }
+        else { res.push_back(pos[p] * pos[p]); p++; }
+    }
+    while (m >= 0) { res.push_back(neg[m] * neg[m]); m--; }
+    while (p < pos.size()) { res.push_back(pos[p] * pos[p]); p++; }
+    return res;
+}
+```
+
+**Why O(n):** one pass to split, one merge pass. Space O(n) for `neg` and `pos` (on top of the output).
+
+</Approach>
+
+<Approach name="Two pointers from both ends, fill from the back" level="optimal" time="O(n)" space="O(1) extra">
+
+No splitting needed. `l` at the left end, `r` at the right end, `k` at the last slot of the result. The end with the bigger absolute value owns the biggest remaining square.
+
+```cpp
+vector<int> sortedSquares(vector<int>& nums) {
+    int n = nums.size();
+    vector<int> res(n);
+    int l = 0, r = n - 1;
+    for (int k = n - 1; k >= 0; k--) {         // fill from the biggest square down
+        if (abs(nums[l]) > abs(nums[r])) {
+            res[k] = nums[l] * nums[l];
+            l++;
+        } else {
+            res[k] = nums[r] * nums[r];
+            r--;
+        }
+    }
+    return res;
+}
+```
+
+**Why O(n):** exactly n iterations, each places one square. Apart from the output array, only three indices.
+
+</Approach>
+
+## Dry run (two pointers)
+
+`nums = [-4, -1, 0, 3, 10]`
+
+| k | l | r | \|nums[l]\| vs \|nums[r]\| | write | res |
+|---|---|---|---|---|---|
+| 4 | 0 | 4 | 4 vs 10 | 100, r-- | `[_, _, _, _, 100]` |
+| 3 | 0 | 3 | 4 vs 3 | 16, l++ | `[_, _, _, 16, 100]` |
+| 2 | 1 | 3 | 1 vs 3 | 9, r-- | `[_, _, 9, 16, 100]` |
+| 1 | 1 | 2 | 1 vs 0 | 1, l++ | `[_, 1, 9, 16, 100]` |
+| 0 | 2 | 2 | 0 vs 0 | 0, r-- | `[0, 1, 9, 16, 100]` |
+
+## Complexity summary
+
+| Approach | Time | Space (besides output) |
+|---|---|---|
+| Square + sort | O(n log n) | O(1) |
+| Split + merge | O(n) | O(n) |
+| **Two pointers from the ends** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Filling from the front:** the smallest square is in the middle, not at an end, so you don't know where to start. Fill from the **back** with the largest.
+- **All negatives** (`[-5,-3,-1]`): `l` does all the work; the answer is the reversed squares.
+- **All non-negatives:** `r` does all the work; the order doesn't change.
+- **Equal absolute values** (`-3` and `3`): either side may go first, both give 9.
+- **Overflow:** `10⁴ × 10⁴ = 10⁸` fits in `int`.
+
+## Related
+
+- [Merge Sorted Array](/two-pointers/same-direction/merge-sorted-array/): the same "fill from the back" trick
+- [Sort Colors](/two-pointers/same-direction/sort-colors/): another in-place two-pointer arrangement
+- [Two Sum II](/two-pointers/opposite-ends/two-sum-ii-input-array-is-sorted/): decide from the two ends of a sorted array
+- [Sort Transformed Array](https://leetcode.com/problems/sort-transformed-array/): same idea for any parabola `ax² + bx + c`

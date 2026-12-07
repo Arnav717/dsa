@@ -1,0 +1,136 @@
+---
+title: Valid Palindrome II
+description: Can the string become a palindrome by deleting at most one character? Try-every-deletion brute force, then two pointers that branch once on the first mismatch.
+lc: 680
+link: https://leetcode.com/problems/valid-palindrome-ii/
+difficulty: easy
+pattern: Two pointers (opposite ends)
+tags: [string, two-pointers, greedy]
+amazon: true
+time: O(n)
+space: O(1)
+sidebar:
+  order: 3
+source: [neetcode 250/2 pointer/Valid Palindrome II.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+Given a string `s` of lowercase letters, return `true` if it is a palindrome or can become one by **deleting at most one character**.
+
+- `1 ≤ n ≤ 10⁵`
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `"aba"` | `true` | already a palindrome |
+| `"abca"` | `true` | delete `c` (or `b`) → `"aba"` / `"aca"` |
+| `"abc"` | `false` | every single deletion leaves `"bc"`, `"ac"` or `"ab"` |
+
+## Intuition
+
+Two proofreaders read the word from both ends. While their letters match, both step inward. The first time they disagree, one of those two letters **must** be the extra one (the ones outside already match, so they can stay). There are only two options:
+
+- throw away the left letter → check `s[l+1 .. r]`;
+- throw away the right letter → check `s[l .. r-1]`.
+
+> **On the first mismatch, the answer is `isPal(l+1, r) || isPal(l, r-1)`.**
+
+No more deletions are allowed after that, so each check is a plain palindrome test.
+
+## Approaches
+
+<Approach name="Try deleting every character" level="brute" time="O(n²)" space="O(n)">
+
+If `s` already is a palindrome, done. Otherwise, build the string without `s[k]` for every `k` and test it.
+
+```cpp
+bool isPal(const string& s, int l, int r) {
+    while (l < r) {
+        if (s[l] != s[r]) return false;
+        l++;
+        r--;
+    }
+    return true;
+}
+
+bool validPalindrome(string s) {
+    if (isPal(s, 0, s.size() - 1)) return true;
+    for (int k = 0; k < s.size(); k++) {
+        string t = s.substr(0, k) + s.substr(k + 1);   // s without s[k]
+        if (isPal(t, 0, t.size() - 1)) return true;
+    }
+    return false;
+}
+```
+
+**Why O(n²):** n deletions, each builds and checks a string of length n − 1. With n = 10⁵ that is 10¹⁰ steps: too slow.
+
+</Approach>
+
+<Approach name="Two pointers, branch once" level="optimal" time="O(n)" space="O(1)">
+
+Walk inward while the ends match. On the first mismatch, try both deletions and return. If the pointers meet without a mismatch, no deletion is needed.
+
+```cpp
+bool isPal(const string& s, int l, int r) {
+    while (l < r) {
+        if (s[l] != s[r]) return false;
+        l++;
+        r--;
+    }
+    return true;
+}
+
+bool validPalindrome(string s) {
+    int l = 0, r = s.size() - 1;
+    while (l < r) {
+        if (s[l] != s[r])                       // one of these two must go
+            return isPal(s, l + 1, r) || isPal(s, l, r - 1);
+        l++;
+        r--;
+    }
+    return true;
+}
+```
+
+**Why O(n):** the main walk plus at most two `isPal` checks over the remaining middle part. Each character is looked at a constant number of times.
+
+</Approach>
+
+## Dry run
+
+`s = "cbbcc"` (indices `c0 b1 b2 c3 c4`)
+
+| l | r | s[l] vs s[r] | action |
+|---|---|---|---|
+| 0 | 4 | `c` = `c` | move in |
+| 1 | 3 | `b` ≠ `c` | branch |
+| | | delete left → `isPal(2, 3)` = `"bc"` | false |
+| | | delete right → `isPal(1, 2)` = `"bb"` | **true** → answer `true` |
+
+This example shows why we must try **both** sides: deleting the left letter fails, deleting the right one works.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Delete each character | O(n²) | O(n) |
+| **Two pointers + one branch** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Trying only one side:** the shortcut "skip the left letter if `s[l+1] == s[r]`, else skip the right one" fails on `"abbab"`. At the first mismatch (`a` vs `b`), `s[1] = b` matches `s[4]`, so it drops the `a` and checks `"bbab"`: not a palindrome. Dropping the last `b` instead gives `"abba"`, so the answer is `true`. Always test both sides.
+- **Allowing a second deletion inside `isPal`:** the helper must be a strict palindrome check, otherwise you allow two deletions.
+- **Already a palindrome / length 1:** loop finishes, return `true`.
+- My note keeps a `bool one` flag to remember the deletion; it's never needed, because we `return` right at the first mismatch.
+
+## Related
+
+- [Valid Palindrome](/two-pointers/opposite-ends/valid-palindrome/): the version with no deletions
+- [Valid Palindrome III](https://leetcode.com/problems/valid-palindrome-iii/): up to k deletions, needs DP
+- [Longest Palindromic Substring](/two-pointers/opposite-ends/longest-palindromic-substring/)
+- [Merge Strings Alternately](/two-pointers/same-direction/merge-strings-alternately/): another easy pointer walk over strings

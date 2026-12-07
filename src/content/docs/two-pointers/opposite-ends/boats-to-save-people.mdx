@@ -1,0 +1,124 @@
+---
+title: Boats to Save People
+description: Minimum boats when each boat carries at most two people under a weight limit. Greedy with a used[] array, then sort + two pointers pairing the lightest with the heaviest.
+lc: 881
+link: https://leetcode.com/problems/boats-to-save-people/
+difficulty: medium
+pattern: Two pointers (opposite ends) · greedy
+tags: [array, two-pointers, greedy, sorting]
+time: O(n log n)
+space: O(1)
+sidebar:
+  order: 7
+source: [neetcode 250/2 pointer/Boats to save people.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+`people[i]` is the weight of person `i`. Every boat carries **at most two people**, and their total weight must be at most `limit`. Return the **minimum number of boats** to carry everyone.
+
+- Nobody is heavier than `limit`, so everyone fits in a boat alone.
+- `1 ≤ n ≤ 5 × 10⁴`, `1 ≤ people[i] ≤ limit ≤ 3 × 10⁴`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `people = [1,2], limit = 3` | `1` | (1, 2) together |
+| `people = [3,2,2,1], limit = 3` | `3` | (1, 2), (2), (3) |
+| `people = [3,5,3,4], limit = 5` | `4` | no two people fit together |
+
+## Intuition
+
+Line people up from lightest to heaviest. Look at the **heaviest** person still waiting: they need a boat no matter what. The only question is who rides with them.
+
+The best partner to try is the **lightest** person. If even the lightest can't fit with the heaviest, nobody can, so the heaviest goes alone. If the lightest does fit, pairing them never hurts: any other plan that pairs the heaviest with someone else could swap that someone with the lightest and stay valid.
+
+> **Sort. If `people[l] + people[r] ≤ limit`, they share (l++). The heaviest always leaves (r--). One boat per step.**
+
+## Approaches
+
+<Approach name="Greedy with a used[] array" level="brute" time="O(n²)" space="O(n)">
+
+Same greedy, written slowly: sort, then for the heaviest person not yet seated, scan from the light end for the first person not yet seated and check if they fit together.
+
+```cpp
+int numRescueBoats(vector<int>& people, int limit) {
+    sort(people.begin(), people.end());
+    int n = people.size(), boats = 0;
+    vector<bool> used(n, false);
+    for (int r = n - 1; r >= 0; r--) {
+        if (used[r]) continue;
+        used[r] = true;                       // heaviest waiting person takes a boat
+        for (int l = 0; l < r; l++) {
+            if (!used[l]) {                   // lightest waiting person
+                if (people[l] + people[r] <= limit) used[l] = true;
+                break;
+            }
+        }
+        boats++;
+    }
+    return boats;
+}
+```
+
+**Why O(n²):** for each boat we rescan the light end from index 0.
+
+</Approach>
+
+<Approach name="Sort + two pointers" level="optimal" time="O(n log n)" space="O(1)">
+
+The seated light people always form a prefix, so a pointer `l` replaces the scan. `r` walks down from the heaviest.
+
+```cpp
+int numRescueBoats(vector<int>& people, int limit) {
+    sort(people.begin(), people.end());
+    int l = 0, r = people.size() - 1, boats = 0;
+    while (l <= r) {
+        if (people[l] + people[r] <= limit) l++;   // lightest rides along
+        r--;                                       // heaviest always leaves
+        boats++;
+    }
+    return boats;
+}
+```
+
+**Why O(n log n):** sorting; the pointer walk is O(n). Space O(1) besides the sort. Since weights are at most 3 × 10⁴, a counting sort would make the whole thing O(n + limit).
+
+</Approach>
+
+## Dry run
+
+`people = [3, 2, 2, 1]`, `limit = 3` → sorted `[1, 2, 2, 3]`
+
+| l | r | people[l] + people[r] | fits? | boat carries | boats |
+|---|---|---|---|---|---|
+| 0 | 3 | 1 + 3 = 4 | no | (3) | 1 |
+| 0 | 2 | 1 + 2 = 3 | yes | (1, 2) | 2 |
+| 1 | 1 | same person | `l == r` | (2) | 3 |
+| 1 | 0 | stop | | | **3** |
+
+When `l == r` there is one person left; the check `2 + 2 ≤ 3` fails, so they go alone. Even if it passed, `l++` and `r--` together still count one boat for one person, so the answer stays right.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Greedy with `used[]` | O(n²) | O(n) |
+| **Sort + two pointers** | **O(n log n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **`while (l < r)`:** forgets the last single person when `l` and `r` meet. Use `l <= r`.
+- **Pairing the two lightest first:** e.g. `[1, 1, 2, 2], limit = 3`. Lightest-together gives (1,1), (2), (2) = 3 boats; heaviest-with-lightest gives (1,2), (1,2) = 2.
+- **More than two per boat** is not allowed, even if the weight fits: `[1,1,1], limit = 3` needs 2 boats.
+- **Forgetting to sort:** the argument "if the lightest can't fit, nobody can" needs sorted order.
+
+## Related
+
+- [Two Sum II](/two-pointers/opposite-ends/two-sum-ii-input-array-is-sorted/): pairs from both ends of a sorted array
+- [Container With Most Water](/two-pointers/opposite-ends/container-with-most-water/): greedy choice of which end to move
+- [3Sum Smaller](/two-pointers/opposite-ends/3sum-smaller/): counting pairs under a limit
+- [Assign Cookies](https://leetcode.com/problems/assign-cookies/): another sort-then-match greedy

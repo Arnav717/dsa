@@ -1,0 +1,107 @@
+---
+title: Reverse String
+description: Reverse an array of characters in place. A copy-based version, then the two-pointer swap with O(1) extra space.
+lc: 344
+link: https://leetcode.com/problems/reverse-string/
+difficulty: easy
+pattern: Two pointers (opposite ends)
+tags: [string, two-pointers]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 1
+source: [neetcode 250/2 pointer/Reverse string.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+You get a string as an array of characters `s`. Reverse it **in place**: change `s` itself, using only O(1) extra memory. Nothing is returned.
+
+- `1 ≤ n ≤ 10⁵`, printable ASCII characters.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `["h","e","l","l","o"]` | `["o","l","l","e","h"]` | first ↔ last, second ↔ second-last, middle `l` stays |
+| `["H","a","n","n","a","h"]` | `["h","a","n","n","a","H"]` | even length: every character moves |
+
+## Intuition
+
+Picture a row of people who need to stand in the opposite order. You don't need a second room. Ask the two people at the ends to swap places, then the next two inward, and so on until you meet in the middle.
+
+> **Swap `s[l]` and `s[r]`, then move both inward. Stop when `l ≥ r`.**
+
+Each swap puts **two** characters in their final spot, so n/2 swaps finish the job. This is the simplest form of the *opposite ends* two-pointer pattern that the rest of this group builds on.
+
+## Approaches
+
+<Approach name="Copy backwards, then copy back" level="brute" time="O(n)" space="O(n)">
+
+Write the characters into a temporary array in reverse order, then copy them back into `s`. Correct and fast, but it breaks the O(1) memory rule.
+
+```cpp
+void reverseString(vector<char>& s) {
+    int n = s.size();
+    vector<char> tmp(n);
+    for (int i = 0; i < n; i++) tmp[i] = s[n - 1 - i];   // read s from the back
+    for (int i = 0; i < n; i++) s[i] = tmp[i];
+}
+```
+
+**Why O(n) space:** `tmp` holds a full second copy of the input.
+
+</Approach>
+
+<Approach name="Two pointers, swap inward" level="optimal" time="O(n)" space="O(1)">
+
+`l` starts at the first character, `r` at the last. Swap them, step both inward, repeat while `l < r`.
+
+```cpp
+void reverseString(vector<char>& s) {
+    int l = 0, r = s.size() - 1;
+    while (l < r) {
+        swap(s[l], s[r]);
+        l++;
+        r--;
+    }
+}
+```
+
+**Why O(n), O(1):** n/2 swaps, and the only extra memory is two indices. `std::reverse(s.begin(), s.end())` does the same thing internally.
+
+</Approach>
+
+## Dry run
+
+`s = ["h","e","l","l","o"]`
+
+| l | r | swap | s after |
+|---|---|---|---|
+| 0 | 4 | h ↔ o | `o e l l h` |
+| 1 | 3 | e ↔ l | `o l l e h` |
+| 2 | 2 | stop (`l` is not `< r`) | `o l l e h` |
+
+The middle character of an odd-length string never moves, and it doesn't need to.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Copy backwards | O(n) | O(n) |
+| **Two pointers** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **One character:** `l = r = 0`, the loop never runs. Correct.
+- **`while (l <= r)`** also works (the middle swaps with itself), but `l < r` is the clean stopping rule.
+- **Looping `i` over the whole array and swapping `s[i]` with `s[n-1-i]`:** every pair gets swapped twice, so the string ends up unchanged. Stop at the middle.
+
+## Related
+
+- [Valid Palindrome](/two-pointers/opposite-ends/valid-palindrome/): same two pointers, compare instead of swap
+- [Reverse String II](https://leetcode.com/problems/reverse-string-ii/): reverse chunks of k characters
+- [Reverse Words in a String](https://leetcode.com/problems/reverse-words-in-a-string/): reverse everything, then reverse each word
+- [Rotate Array](https://leetcode.com/problems/rotate-array/): three reversals rotate an array in place

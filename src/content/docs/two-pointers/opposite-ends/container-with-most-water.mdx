@@ -1,0 +1,132 @@
+---
+title: Container With Most Water
+description: Pick two vertical lines that hold the most water. Check every pair, then two pointers that always move the shorter line.
+lc: 11
+link: https://leetcode.com/problems/container-with-most-water/
+difficulty: medium
+pattern: Two pointers (opposite ends)
+tags: [array, two-pointers, greedy]
+amazon: true
+time: O(n)
+space: O(1)
+sidebar:
+  order: 6
+source: [sliding-window and 2-pointer/2 pointer/Container With Most Water.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+
+## Problem
+
+`height[i]` is a vertical line standing at position `i`. Choose two lines; together with the floor they form a container. Return the **largest amount of water** such a container can hold. The container can't be tilted, and the lines in between don't get in the way.
+
+- Water between lines `l` and `r` = `min(height[l], height[r]) × (r − l)`.
+- `2 ≤ n ≤ 10⁵`, `0 ≤ height[i] ≤ 10⁴`.
+
+![Example 1 from LeetCode: lines [1,8,6,2,5,4,8,3,7], water between the 8 at index 1 and the 7 at index 8](https://s3-lc-upload.s3.amazonaws.com/uploads/2018/07/17/question_11.jpg)
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[1,8,6,2,5,4,8,3,7]` | `49` | lines at 1 and 8: min(8, 7) × 7 = 49 |
+| `[1,1]` | `1` | min(1, 1) × 1 |
+| `[4,3,2,1,4]` | `16` | the two 4s at the ends: 4 × 4 |
+
+## Intuition
+
+Think of a fish tank whose two side walls you can pick. Water spills over the **shorter** wall, so the taller wall's extra height is wasted.
+
+Start with the **widest** tank: walls at both ends. Now we must give up width to look for something better. Which wall do we move?
+
+- Move the **taller** wall inward: the width shrinks, and the water level is still capped by the same short wall (or something shorter). The area **cannot** grow.
+- Move the **shorter** wall inward: the width shrinks, but we might find a taller wall that raises the cap. This is the **only** move that can help.
+
+> **area = min(h[l], h[r]) × (r − l). Record it, then move the pointer at the shorter line.**
+
+Every time we move the short wall, we throw away all tanks that use it with a closer partner, and we just argued none of those can beat the one we measured. So nothing better is ever skipped.
+
+## Approaches
+
+<Approach name="Check every pair" level="brute" time="O(n²)" space="O(1)">
+
+Compute the area for every pair `(i, j)` and keep the best.
+
+```cpp
+int maxArea(vector<int>& height) {
+    int n = height.size(), best = 0;
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+            best = max(best, min(height[i], height[j]) * (j - i));
+    return best;
+}
+```
+
+**Why O(n²):** n(n − 1)/2 pairs. For n = 10⁵ that's 5 × 10⁹: time limit exceeded.
+
+</Approach>
+
+<Approach name="Two pointers, move the shorter line" level="optimal" time="O(n)" space="O(1)">
+
+`l = 0`, `r = n − 1`. Measure, update the best, then move whichever pointer stands at the shorter line. On a tie, moving either one is fine: neither of the two lines can be part of a bigger container with a closer partner.
+
+```cpp
+int maxArea(vector<int>& height) {
+    int l = 0, r = height.size() - 1, best = 0;
+    while (l < r) {
+        int area = min(height[l], height[r]) * (r - l);
+        best = max(best, area);
+        if (height[l] < height[r]) l++;   // shorter line limits the water: move it
+        else r--;
+    }
+    return best;
+}
+```
+
+**Why O(n):** each step moves one pointer inward, so exactly n − 1 steps. Largest possible area is 10⁴ × 10⁵ = 10⁹, which fits in `int`.
+
+</Approach>
+
+## Visualize it
+
+Blue = the two walls `l` and `r`, light blue on top = the water level `min(h[l], h[r])` between them, green = the best pair found.
+
+<Stepper client:visible trace="container-with-most-water" />
+
+## Dry run
+
+`height = [1, 8, 6, 2, 5, 4, 8, 3, 7]`
+
+| l | r | h[l] | h[r] | area = min × width | best | move |
+|---|---|---|---|---|---|---|
+| 0 | 8 | 1 | 7 | 1 × 8 = 8 | 8 | 1 < 7 → l++ |
+| 1 | 8 | 8 | 7 | 7 × 7 = 49 | **49** | 8 > 7 → r-- |
+| 1 | 7 | 8 | 3 | 3 × 6 = 18 | 49 | r-- |
+| 1 | 6 | 8 | 8 | 8 × 5 = 40 | 49 | tie → r-- |
+| 1 | 5 | 8 | 4 | 4 × 4 = 16 | 49 | r-- |
+| 1 | 4 | 8 | 5 | 5 × 3 = 15 | 49 | r-- |
+| 1 | 3 | 8 | 2 | 2 × 2 = 4 | 49 | r-- |
+| 1 | 2 | 8 | 6 | 6 × 1 = 6 | 49 | r-- |
+| 1 | 1 | | | stop | 49 | |
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Every pair | O(n²) | O(1) |
+| **Two pointers** | **O(n)** | **O(1)** |
+
+## Edge cases & mistakes
+
+- **Moving the taller line:** the area can only shrink or stay; you'll miss the answer (e.g. `[1, 8, 6, 2, 5, 4, 8, 3, 7]` gives 8 if you always move the taller one).
+- **Confusing this with Trapping Rain Water:** here only two lines matter and the bars in between are ignored. In Trapping Rain Water every bar holds its own water.
+- **Width is `r − l`,** not `r − l + 1`: lines have no thickness.
+- **Zero heights:** a 0 line gives area 0; it gets moved away immediately.
+
+## Related
+
+- [Trapping Rain Water](/stack-queue/monotonic/trapping-rain-water/): same pointers, but all bars hold water
+- [Two Sum II](/two-pointers/opposite-ends/two-sum-ii-input-array-is-sorted/): same "drop the side that can't help" proof
+- [Boats to Save People](/two-pointers/opposite-ends/boats-to-save-people/): greedy decision at both ends
+- [Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/): area between bars, monotonic stack

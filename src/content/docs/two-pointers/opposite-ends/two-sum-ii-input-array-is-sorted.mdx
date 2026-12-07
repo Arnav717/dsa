@@ -1,0 +1,160 @@
+---
+title: Two Sum II - Input Array Is Sorted
+description: Find two numbers in a sorted array that add up to a target, with O(1) extra space. Every pair, binary search for the partner, then two pointers from both ends.
+lc: 167
+link: https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/
+difficulty: medium
+pattern: Two pointers (opposite ends)
+tags: [array, two-pointers, binary-search]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 4
+source: [sliding-window and 2-pointer/2 pointer/2 sum II.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import Stepper from '../../../../components/viz/Stepper.tsx';
+import f1 from '../../../../assets/notes/two-sum-ii-input-array-is-sorted-1.png';
+
+## Problem
+
+`numbers` is sorted in **non-decreasing** order (smallest first). Find two different positions whose values add up to `target` and return them **1-indexed**, as `[index1, index2]` with `index1 < index2`.
+
+- Exactly one answer exists.
+- Use only **O(1) extra space** (so no hash map).
+- `2 ≤ n ≤ 3 × 10⁴`, `−1000 ≤ numbers[i] ≤ 1000`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `numbers = [2,7,11,15], target = 9` | `[1,2]` | 2 + 7 = 9, positions 1 and 2 when counting from 1 |
+| `numbers = [2,3,4], target = 6` | `[1,3]` | 2 + 4 = 6 |
+| `numbers = [-1,0], target = -1` | `[1,2]` | −1 + 0 = −1 |
+
+## Intuition
+
+You hold a sorted row of price tags and want two that add up to exactly your budget. Put your left hand on the cheapest tag and your right hand on the most expensive one.
+
+- Total **too low**? The cheapest item can't work with anything, because even the most expensive partner wasn't enough. Move the left hand right.
+- Total **too high**? The most expensive item can't work with anything, because even the cheapest partner was too much. Move the right hand left.
+- Equal? Done.
+
+> **sum < target → l++ · sum > target → r-- · sum == target → answer**
+
+Every move throws away one number that provably can't be part of the answer, so we never miss the pair.
+
+## Approaches
+
+<Approach name="Check every pair" level="brute" time="O(n²)" space="O(1)">
+
+Same as plain [Two Sum](/arrays/hashing/two-sum/): try every `i < j`. Ignores the fact that the array is sorted.
+
+```cpp
+vector<int> twoSum(vector<int>& numbers, int target) {
+    int n = numbers.size();
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+            if (numbers[i] + numbers[j] == target) return {i + 1, j + 1};
+    return {};
+}
+```
+
+**Why O(n²):** about n²/2 pairs; with n = 3 × 10⁴ that is 4.5 × 10⁸ checks.
+
+</Approach>
+
+<Approach name="Binary search the partner" level="better" time="O(n log n)" space="O(1)">
+
+Fix `numbers[i]`; its partner must be `target − numbers[i]`. The array is sorted, so binary search for it, **only to the right of `i`** (so we never reuse `i`).
+
+```cpp
+vector<int> twoSum(vector<int>& numbers, int target) {
+    int n = numbers.size();
+    for (int i = 0; i < n; i++) {
+        int need = target - numbers[i];
+        int lo = i + 1, hi = n - 1;            // search only right of i
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (numbers[mid] == need) return {i + 1, mid + 1};
+            if (numbers[mid] < need) lo = mid + 1;
+            else hi = mid - 1;
+        }
+    }
+    return {};
+}
+```
+
+**Why O(n log n):** n binary searches of O(log n) each. Uses the sorted order, but only half of it.
+
+</Approach>
+
+<Approach name="Two pointers from both ends" level="optimal" time="O(n)" space="O(1)">
+
+`l` at the smallest value, `r` at the largest. Compare the sum with the target and move the pointer that can fix it.
+
+```cpp
+vector<int> twoSum(vector<int>& numbers, int target) {
+    int l = 0, r = numbers.size() - 1;
+    while (l < r) {
+        int sum = numbers[l] + numbers[r];
+        if (sum == target) return {l + 1, r + 1};   // 1-indexed
+        if (sum < target) l++;                     // need bigger: drop the smallest
+        else r--;                                  // need smaller: drop the largest
+    }
+    return {};
+}
+```
+
+**Why O(n):** each step moves one pointer one place inward, so at most n − 1 steps. Two integers of extra space.
+
+(A hash map also solves it in O(n), but uses O(n) space, which this problem forbids.)
+
+</Approach>
+
+## Visualize it
+
+Blue = the two cells being added, grey = numbers already ruled out, green = the answer.
+
+<Stepper client:visible trace="two-sum-ii-input-array-is-sorted" />
+
+## Dry run
+
+`numbers = [1, 3, 4, 6, 8, 11]`, `target = 10`
+
+| l | r | numbers[l] + numbers[r] | compare | move |
+|---|---|---|---|---|
+| 0 | 5 | 1 + 11 = 12 | > 10 | r-- (11 is too big for anyone) |
+| 0 | 4 | 1 + 8 = 9 | < 10 | l++ (1 is too small for anyone) |
+| 1 | 4 | 3 + 8 = 11 | > 10 | r-- |
+| 1 | 3 | 3 + 6 = 9 | < 10 | l++ |
+| 2 | 3 | 4 + 6 = 10 | **= 10** | return `[3, 4]` |
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Every pair | O(n²) | O(1) | Starting point only |
+| Binary search partner | O(n log n) | O(1) | You only see "sorted" and think binary search |
+| **Two pointers** | **O(n)** | **O(1)** | Default for sorted input |
+
+## Edge cases & mistakes
+
+- **Sort order:** my note says the array is in *decreasing* order. It is **non-decreasing** (smallest first, duplicates allowed). With a decreasing array the moves would flip (`sum < target` → `r--`). The code in the note was right for the real problem.
+- **1-indexed output:** return `{l + 1, r + 1}`, not `{l, r}`.
+- **Duplicates:** `[3, 3], target 6` works since `l` and `r` are different positions.
+- **Negative numbers:** no special case. The argument only uses the sorted order.
+- **`l <= r`** would let `l == r` pair a number with itself. Use `l < r`.
+
+## Related
+
+- [Two Sum](/arrays/hashing/two-sum/): unsorted input, hash map
+- [3Sum](/two-pointers/opposite-ends/3sum/): fix one number, run this on the rest
+- [Container With Most Water](/two-pointers/opposite-ends/container-with-most-water/): same "drop the side that can't help" argument
+- [Two Sum IV - Input is a BST](https://leetcode.com/problems/two-sum-iv-input-is-a-bst/): sorted order from an inorder walk
+
+<NoteFigs figs={[
+  { src: f1, caption: 'Sorted [1,2,3,5,7]: i starts at index 0, j at index 4, and they walk toward each other.' },
+]} />
