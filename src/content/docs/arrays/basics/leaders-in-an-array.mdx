@@ -1,0 +1,123 @@
+---
+title: Leaders in an Array
+description: Return every element that is at least as big as everything to its right. Check each element against its right side, then one right-to-left pass with a running maximum.
+link: https://www.geeksforgeeks.org/problems/leaders-in-an-array-1587115620/1
+difficulty: easy
+pattern: Suffix maximum (right-to-left scan)
+tags: [array]
+time: O(n)
+space: O(1) extra
+sidebar:
+  order: 14
+source: [arrays/medium/Leaders in array.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+An element is a **leader** if it is greater than or equal to every element on its right. Return all leaders in the order they appear in the array.
+
+- The last element is always a leader: nothing is on its right.
+- `1 ≤ n ≤ 10⁶`, values are non-negative and fit in `int`.
+- Equal values count: in `[4, 4]` both 4s are leaders.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[16, 17, 4, 3, 5, 2]` | `[17, 5, 2]` | 17 beats everything after it, 5 beats 2, 2 is last |
+| `[10, 22, 12, 3, 0, 6]` | `[22, 12, 6]` | from my notes: 10 loses to 22, 3 and 0 lose to 6 |
+| `[10, 4, 2, 4, 1]` | `[10, 4, 4, 1]` | the first 4 ties with the later 4, so it still leads |
+| `[5, 10, 20, 40]` | `[40]` | increasing array: only the last one |
+
+## Intuition
+
+Picture people standing in a line, all facing right, looking at the horizon. A person can see the horizon if nobody in front of them is taller. Those people are the leaders.
+
+Checking each person by looking at everyone in front of them is slow. Walk the line **from the back** instead, and keep track of the tallest person you have passed so far. Each new person only has to beat that one number.
+
+> **`arr[i]` is a leader exactly when `arr[i] ≥ max(arr[i+1..n-1])`.** Scanning right to left, that maximum is a single running variable.
+
+## Approaches
+
+<Approach name="Check everything on the right" level="brute" time="O(n²)" space="O(1) extra">
+
+For each `i`, scan `j = i+1 … n-1`. If any `arr[j]` is strictly bigger, `arr[i]` is not a leader.
+
+```cpp
+vector<int> leaders(vector<int>& arr) {
+    int n = arr.size();
+    vector<int> ans;
+    for (int i = 0; i < n; i++) {
+        bool leader = true;
+        for (int j = i + 1; j < n; j++)
+            if (arr[j] > arr[i]) { leader = false; break; }   // someone bigger on the right
+        if (leader) ans.push_back(arr[i]);
+    }
+    return ans;
+}
+```
+
+**Why O(n²):** for every element we may look at everything after it, about n²/2 comparisons. The answer list is output, not extra space.
+
+</Approach>
+
+<Approach name="Right-to-left with a running max" level="optimal" time="O(n)" space="O(1) extra">
+
+Start at the end with `maxi = INT_MIN`. Moving left, if `arr[i] >= maxi`, nothing on its right beats it: record it and raise `maxi`. The leaders come out right to left, so reverse the list at the end.
+
+```cpp
+vector<int> leaders(vector<int>& arr) {
+    vector<int> ans;
+    int maxi = INT_MIN;                      // biggest value seen to the right
+    for (int i = (int)arr.size() - 1; i >= 0; i--) {
+        if (arr[i] >= maxi) {                // nothing on its right beats it
+            ans.push_back(arr[i]);
+            maxi = arr[i];
+        }
+    }
+    reverse(ans.begin(), ans.end());         // we collected right to left
+    return ans;
+}
+```
+
+**Why O(n):** one pass plus one reverse of the answer. Each element is compared once with `maxi`.
+
+</Approach>
+
+## Dry run
+
+`arr = [16, 17, 4, 3, 5, 2]`, walking from the right.
+
+| i | arr[i] | maxi before | arr[i] ≥ maxi? | ans (right to left) | maxi after |
+|---|---|---|---|---|---|
+| 5 | 2 | −∞ | yes | `[2]` | 2 |
+| 4 | 5 | 2 | yes | `[2, 5]` | 5 |
+| 3 | 3 | 5 | no | `[2, 5]` | 5 |
+| 2 | 4 | 5 | no | `[2, 5]` | 5 |
+| 1 | 17 | 5 | yes | `[2, 5, 17]` | 17 |
+| 0 | 16 | 17 | no | `[2, 5, 17]` | 17 |
+
+Reverse: `[17, 5, 2]`.
+
+## Complexity summary
+
+| Approach | Time | Space |
+|---|---|---|
+| Check the right side | O(n²) | O(1) extra |
+| **Running max from the right** | **O(n)** | **O(1) extra** |
+
+## Edge cases & mistakes
+
+- **`>` vs `>=`:** the GFG version counts ties as leaders (`[10, 4, 2, 4, 1]` keeps both 4s). Using `>` in the optimal loop drops the first 4. Match the brute force: a leader only loses to something **strictly** bigger.
+- **Forgetting to reverse:** the scan collects leaders from right to left; the expected order is left to right.
+- **Starting `maxi` at 0:** works only because GFG values are non-negative. `INT_MIN` (or starting from the last element) is safe for any input.
+- **Single element:** it is a leader.
+
+## Related
+
+- [Best Time to Buy and Sell Stock](/arrays/basics/best-time-to-buy-and-sell-stock/): the same running-extreme idea, a minimum from the left
+- [Replace Elements with Greatest Element on Right Side](https://leetcode.com/problems/replace-elements-with-greatest-element-on-right-side/): the suffix maximum itself
+- [Trapping Rain Water](/stack-queue/monotonic/trapping-rain-water/): needs the max on the left and on the right of every bar
+- [Next Greater Element I](https://leetcode.com/problems/next-greater-element-i/): instead of "beats everything", find the first bigger one (monotonic stack)

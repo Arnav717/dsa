@@ -1,0 +1,157 @@
+---
+title: Rearrange Array Elements by Sign
+description: Interleave equal numbers of positives and negatives, positive first, keeping each group's order. Split into two lists, then one pass with two write indices, plus the unequal-count variant.
+lc: 2149
+link: https://leetcode.com/problems/rearrange-array-elements-by-sign/
+difficulty: medium
+pattern: Two write pointers (even / odd slots)
+tags: [array, two-pointers, simulation]
+time: O(n)
+space: O(n)
+sidebar:
+  order: 15
+source: [arrays/medium/Rearrange Array Elements by Sign.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+import NoteFigs from '../../../../components/lesson/NoteFigs.astro';
+import f1 from '../../../../assets/notes/rearrange-array-elements-by-sign-1.png';
+import f2 from '../../../../assets/notes/rearrange-array-elements-by-sign-2.png';
+import f3 from '../../../../assets/notes/rearrange-array-elements-by-sign-3.png';
+import f4 from '../../../../assets/notes/rearrange-array-elements-by-sign-4.png';
+
+## Problem
+
+`nums` has even length and holds exactly as many positive numbers as negative ones (no zeros). Rearrange it so that:
+
+- signs alternate, **starting with a positive** (`+ − + − …`),
+- the positives stay in the order they had in `nums`, and so do the negatives.
+
+Return the rearranged array.
+
+- `2 ≤ n ≤ 2 · 10⁵`, `n` even, `1 ≤ |nums[i]| ≤ 10⁵`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[3, 1, -2, -5, 2, -4]` | `[3, -2, 1, -5, 2, -4]` | positives 3, 1, 2 go to slots 0, 2, 4; negatives −2, −5, −4 to slots 1, 3, 5 |
+| `[-1, 1]` | `[1, -1]` | positive first |
+| `[-3, -1, 2, 4]` | `[2, -3, 4, -1]` | each group keeps its own order |
+
+## Intuition
+
+Think of seating guests at a long table where boys and girls must alternate, boy first, and each group enters in the order they queued. You do not need to compare anyone. The k-th boy in the queue always sits in seat `2k`, the k-th girl in seat `2k + 1`.
+
+> **The k-th positive goes to index `2k`; the k-th negative goes to index `2k + 1`.** Keep one "next free even seat" and one "next free odd seat" and fill them in a single pass.
+
+## Approaches
+
+<Approach name="Split into two lists, then merge" level="brute" time="O(n)" space="O(n)">
+
+Copy the positives into `pos` and the negatives into `neg`, both in order. Then write `pos[i]` to `nums[2i]` and `neg[i]` to `nums[2i + 1]`.
+
+```cpp
+vector<int> rearrangeArray(vector<int>& nums) {
+    vector<int> pos, neg;
+    for (int x : nums) (x > 0 ? pos : neg).push_back(x);   // split, order kept
+    for (int i = 0; i < pos.size(); i++) {
+        nums[2 * i] = pos[i];                // even slots: positives
+        nums[2 * i + 1] = neg[i];            // odd slots: negatives
+    }
+    return nums;
+}
+```
+
+**Why O(n):** one pass to split, one pass over n/2 pairs to merge. Two helper lists of n/2 each.
+
+</Approach>
+
+<Approach name="One pass, two write indices" level="optimal" time="O(n)" space="O(n)">
+
+Make the answer array directly. `pos` starts at 0, `neg` at 1. Each positive is written at `pos` and `pos` jumps by 2; same for negatives with `neg`.
+
+```cpp
+vector<int> rearrangeArray(vector<int>& nums) {
+    int n = nums.size();
+    vector<int> ans(n);
+    int pos = 0, neg = 1;                    // next even / next odd slot
+    for (int x : nums) {
+        if (x > 0) { ans[pos] = x; pos += 2; }
+        else       { ans[neg] = x; neg += 2; }
+    }
+    return ans;
+}
+```
+
+**Why O(n):** one pass. Space is the answer array itself, which the problem returns anyway. An in-place O(1) version that keeps the order is not possible with a simple pass, so O(n) is the expected answer.
+
+</Approach>
+
+<Approach name="Variant: counts are not equal" time="O(n)" space="O(n)">
+
+Some versions (GFG "Alternate positive and negative numbers") allow different counts. Then the fixed `2k` / `2k + 1` slots break, because one group runs out early. Fall back to the two lists: alternate while both have items, then append the leftovers of whichever list is longer, in order.
+
+```cpp
+vector<int> rearrangeUnequal(vector<int>& nums) {
+    vector<int> pos, neg;
+    for (int x : nums) (x > 0 ? pos : neg).push_back(x);
+    int pairs = min(pos.size(), neg.size()), k = 0;
+    for (int i = 0; i < pairs; i++) {        // alternate while both have items
+        nums[k++] = pos[i];
+        nums[k++] = neg[i];
+    }
+    for (int i = pairs; i < pos.size(); i++) nums[k++] = pos[i];   // leftovers
+    for (int i = pairs; i < neg.size(); i++) nums[k++] = neg[i];
+    return nums;
+}
+```
+
+Example from my notes: `[-1, 2, 3, 4, -3, 1]` has 4 positives and 2 negatives, so the result is `[2, -1, 3, -3, 4, 1]`: two alternating pairs, then 4 and 1 at the end.
+
+**Why O(n):** split O(n), alternate O(min), leftovers O(max − min); together O(n).
+
+</Approach>
+
+## Dry run
+
+`nums = [3, 1, -2, -5, 2, -4]`, one-pass version.
+
+| x | sign | write at | ans after | pos | neg |
+|---|---|---|---|---|---|
+| | | | `[_, _, _, _, _, _]` | 0 | 1 |
+| 3 | + | 0 | `[3, _, _, _, _, _]` | 2 | 1 |
+| 1 | + | 2 | `[3, _, 1, _, _, _]` | 4 | 1 |
+| −2 | − | 1 | `[3, -2, 1, _, _, _]` | 4 | 3 |
+| −5 | − | 3 | `[3, -2, 1, -5, _, _]` | 4 | 5 |
+| 2 | + | 4 | `[3, -2, 1, -5, 2, _]` | 6 | 5 |
+| −4 | − | 5 | `[3, -2, 1, -5, 2, -4]` | 6 | 7 |
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Two lists + merge | O(n) | O(n) | Easiest to explain |
+| **Two write indices** | **O(n)** | **O(n)** | Equal counts (LeetCode 2149) |
+| Two lists + leftovers | O(n) | O(n) | Counts may differ |
+
+## Edge cases & mistakes
+
+- **Positive first:** `pos` must start at 0 and `neg` at 1, not the other way round.
+- **Do not swap in place:** swapping a wrong-sign element with the next right-sign one breaks the relative order of the group.
+- **Unequal counts with the one-pass code:** the bigger group writes past the end of `ans`. Use the leftover variant instead.
+- **Zero:** LeetCode has none. In the GFG variant zero counts as positive; with `x > 0` it would land in `neg`, so change the test to `x >= 0` there.
+
+## Related
+
+- [Move Zeroes](/arrays/basics/move-zeroes/): another read pointer / write pointer pass that keeps order
+- [Sort Array By Parity II](https://leetcode.com/problems/sort-array-by-parity-ii/): even values at even indices, odd at odd, same two-slot idea
+- [Sort Colors](https://leetcode.com/problems/sort-colors/): split into three groups in place
+- [Union of Two Sorted Arrays](/arrays/basics/union-of-two-sorted-arrays/): merging two lists with leftovers at the end
+
+<NoteFigs figs={[
+  { src: f1, caption: 'The task: [3, 1, -2, -5, 2, -4] becomes [3, -2, 1, -5, 2, -4], signs alternating + − + − + −.' },
+  { src: f2, caption: 'Unequal counts: [-1, 2, 3, 4, -3, 1] splits into pos [2, 3, 4, 1] and neg [-1, -3]; the first two pairs fill arr[2i] and arr[2i+1].' },
+  { src: f3, caption: 'When pos is longer, copy the leftover positives starting at index 4 (ind = 2 × number of pairs).' },
+  { src: f4, caption: 'Time: O(n) to split plus O(min(pos, neg)) to alternate plus O(leftovers), which adds up to O(n).' },
+]} />

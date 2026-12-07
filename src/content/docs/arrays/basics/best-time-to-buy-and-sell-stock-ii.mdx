@@ -1,0 +1,178 @@
+---
+title: Best Time to Buy and Sell Stock II
+description: Trade as often as you like, holding at most one share, and maximize total profit. Recursion over buy/sell choices, a two-state DP, and the greedy sum of every price rise.
+lc: 122
+link: https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/
+difficulty: medium
+pattern: Greedy (sum of positive differences)
+tags: [array, greedy, dynamic-programming]
+time: O(n)
+space: O(1)
+sidebar:
+  order: 18
+source: [neetcode 250/arrays/Best Time to Buy and Sell Stock II.md]
+---
+
+import Approach from '../../../../components/lesson/Approach.astro';
+
+## Problem
+
+`prices[i]` is a stock's price on day `i`. You may buy and sell as many times as you want, but you can hold **at most one share** at a time. Buying and selling on the same day is allowed. Return the largest total profit.
+
+- `1 ≤ n ≤ 3 · 10⁴`, `0 ≤ prices[i] ≤ 10⁴`.
+
+## Examples
+
+| Input | Output | Why |
+|---|---|---|
+| `[7, 1, 5, 3, 6, 4]` | `7` | buy 1 sell 5 (+4), buy 3 sell 6 (+3) |
+| `[1, 2, 3, 4, 5]` | `4` | buy 1 sell 5, or sell every day: 1 + 1 + 1 + 1 |
+| `[7, 6, 4, 3, 1]` | `0` | prices only fall; never buy |
+
+## Intuition
+
+Picture the price chart as a hiking trail. You earn money only while walking uphill, and you are allowed to skip any part of the trail. The best you can do is walk **every uphill stretch** and skip every downhill one.
+
+A long climb from 1 to 5 earns the same as the small steps 1→2, 2→3, 3→4, 4→5 added up. So you never need to plan where a climb starts and ends: take each day's rise on its own.
+
+> **Answer = sum of `max(0, prices[i] − prices[i−1])` over all days.**
+
+## Approaches
+
+<Approach name="Try every buy / sell / skip choice" level="brute" time="O(2ⁿ)" space="O(n)">
+
+On each day you are either holding a share or not. You can do nothing, or act: buy if you hold nothing, sell if you hold one. Try both and keep the better.
+
+```cpp
+int go(vector<int>& prices, int day, bool holding) {
+    if (day == prices.size()) return 0;
+    int skip = go(prices, day + 1, holding);                       // do nothing today
+    int act = holding ? prices[day] + go(prices, day + 1, false)   // sell today
+                      : -prices[day] + go(prices, day + 1, true);  // buy today
+    return max(skip, act);
+}
+int maxProfit(vector<int>& prices) {
+    return go(prices, 0, false);
+}
+```
+
+**Why O(2ⁿ):** two branches per day. Space O(n) for the recursion depth. Memoizing on `(day, holding)` brings it down to O(n), which leads to the next approach.
+
+</Approach>
+
+<Approach name="Two states: free or holding" level="better" time="O(n)" space="O(1)">
+
+The recursion only depends on `(day, holding)`, so keep two numbers while walking forward:
+
+- `free`: best profit so far if you hold nothing,
+- `hold`: best profit so far if you hold one share.
+
+Each day: `free` either stays or you sell (`hold + p`); `hold` either stays or you buy (`free − p`).
+
+```cpp
+int maxProfit(vector<int>& prices) {
+    int free = 0;               // best profit so far, holding no share
+    int hold = INT_MIN / 2;     // best profit so far, holding one share
+    for (int p : prices) {
+        int newFree = max(free, hold + p);   // keep resting, or sell today
+        int newHold = max(hold, free - p);   // keep holding, or buy today
+        free = newFree;
+        hold = newHold;
+    }
+    return free;
+}
+```
+
+**Why O(n):** one pass, two variables. `hold` starts at `INT_MIN / 2` (not `INT_MIN`) so that `hold + p` cannot overflow. This version is worth knowing: the harder stock problems (cooldown, fee, k trades) are this same table with extra rules.
+
+</Approach>
+
+<Approach name="Add up every rise" level="optimal" time="O(n)" space="O(1)">
+
+Whenever today's price is higher than yesterday's, pretend you bought yesterday and sold today. Add that rise to the profit.
+
+```cpp
+int maxProfit(vector<int>& prices) {
+    int profit = 0;
+    for (int i = 1; i < prices.size(); i++)
+        if (prices[i] > prices[i - 1])       // every rise is money on the table
+            profit += prices[i] - prices[i - 1];
+    return profit;
+}
+```
+
+**Why O(n):** one pass.
+**Why it is correct:** any trade "buy on day a, sell on day b" earns `prices[b] − prices[a]`, which equals the sum of the daily changes between a and b. Dropping the negative changes from that sum can only make it bigger, and taking only the positive ones is always allowed (sell and rebuy on the same day). So no plan beats the sum of all positive changes.
+
+</Approach>
+
+<Approach name="My note's version: difference array" time="O(n)" space="O(n)">
+
+My note builds the daily changes first, then adds each change only if it helps (`max(high + diff[i], high)`). It is the same greedy, with an extra array.
+
+```cpp
+int maxProfit(vector<int>& prices) {
+    vector<int> diff(prices.size());
+    for (int i = 1; i < prices.size(); i++) {
+        diff[i] = prices[i] - prices[i - 1];
+    }
+    int high = 0;
+    for (int i = 0; i < diff.size(); i++) {
+        high = max(high + diff[i], high);
+    }
+    return high;
+}
+```
+
+**Why O(n) space:** the `diff` array. The optimal version computes each difference on the fly instead.
+
+</Approach>
+
+## Dry run
+
+`prices = [7, 1, 5, 3, 6, 4]`, greedy version.
+
+| i | prices[i−1] → prices[i] | change | taken? | profit |
+|---|---|---|---|---|
+| 1 | 7 → 1 | −6 | no | 0 |
+| 2 | 1 → 5 | +4 | yes | 4 |
+| 3 | 5 → 3 | −2 | no | 4 |
+| 4 | 3 → 6 | +3 | yes | 7 |
+| 5 | 6 → 4 | −2 | no | 7 |
+
+Same input with the two-state DP (`hold` starts at "−∞"):
+
+| p | free | hold |
+|---|---|---|
+| 7 | 0 | −7 |
+| 1 | 0 | −1 |
+| 5 | 4 | −1 |
+| 3 | 4 | 1 |
+| 6 | 7 | 1 |
+| 4 | 7 | 3 |
+
+Both give `7`.
+
+## Complexity summary
+
+| Approach | Time | Space | Use when |
+|---|---|---|---|
+| Recursion | O(2ⁿ) | O(n) | Deriving the states |
+| Two-state DP | O(n) | O(1) | Variants with fee / cooldown / k trades |
+| **Sum of rises** | **O(n)** | **O(1)** | This problem |
+| Difference array | O(n) | O(n) | Same as above, more memory |
+
+## Edge cases & mistakes
+
+- **Falling prices:** no rise is ever positive, answer 0.
+- **One day:** the loop starts at `i = 1` and does not run; answer 0.
+- **Thinking you must find valleys and peaks:** that also works, but summing every positive step gives the same number with less code.
+- **Confusing it with the one-trade version:** here many trades are allowed. For `[7, 1, 5, 3, 6, 4]` one trade gives 5, many trades give 7.
+- **DP start value:** `hold = INT_MIN` overflows on `hold + p`. Use `INT_MIN / 2`, or `-prices[0]`.
+
+## Related
+
+- [Best Time to Buy and Sell Stock](/arrays/basics/best-time-to-buy-and-sell-stock/): exactly one trade
+- [Best Time to Buy and Sell Stock III](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/): at most two trades
+- [Best Time to Buy and Sell Stock with Cooldown](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/): the two-state DP plus a rest day
+- [Best Time to Buy and Sell Stock with Transaction Fee](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-transaction-fee/): the two-state DP with a fee on each sale
